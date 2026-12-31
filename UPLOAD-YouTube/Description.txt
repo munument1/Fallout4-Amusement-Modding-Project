@@ -1,0 +1,21 @@
+Build your own roller coaster in a Fallout 4 settlement. Snap the rails together, look at any rail and press E, and the rest of the track back to the station is laid for you. Nine finished coasters are included, modelled on real ones. This is a work in progress and is not released yet.
+
+0:00 Wasteland Coasters
+0:04 One-button track completion
+0:19 Raised stations
+0:27 Nine ready-made coasters
+1:01 Frost Dragon: hold, vertical drop, loop
+1:27 First-person ride
+
+The ready-made coasters and the rides they are based on
+Small: Little Wizard (Wizard Race, Gyeongju World), Figure Eight 1902 (Leap-the-Dips), Switchback 1884 (Switchback Railway, Coney Island)
+Medium: Mad Molerat (Wild Mouse), Double Dip (Jack Rabbit, Kennywood), Twin Wolves (Skoll & Hati, Gyeongju World)
+Large: Commonwealth Twister (Cyclone, Coney Island), Long Haul (Magnum XL-200), Frost Dragon (Draken, Gyeongju World)
+
+폴아웃 4 정착지에 롤러코스터를 짓는 모드입니다. 레일을 이어 붙이다가 아무 레일이나 보고 E를 누르면 정거장까지 남은 선로가 자동으로 이어집니다. 실제 롤러코스터를 본뜬 완성 코스 9종도 들어 있습니다. 아직 개발 중이며 배포 전입니다.
+
+Rails, carts and supports use the Nuka-World DLC's own models. The first-person view that tilts with the track needs F4SE and a small plugin made for this mod. Filmed in the game in slow motion and played back at normal speed. The music and the wheel sound were synthesised and added in the edit. AI tools assisted with the mod, captions and edit.
+
+Designed by Party1Noodle.
+
+#Fallout4 #SettlementBuilding #Fallout4Mods

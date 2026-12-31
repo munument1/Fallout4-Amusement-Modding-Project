@@ -1,0 +1,86 @@
+Scriptname P1NCoasterTrial extends ObjectReference
+; Moves one reference (and optionally a second one) through the baked course.
+ObjectReference car
+ObjectReference second
+int index = 0
+int style = 0
+int turn = 0
+bool running = false
+float[] px
+float[] py
+float[] pz
+float[] ax
+float[] ay
+float[] az
+float[] run
+float[] speed
+
+; aiStyle 0 waits for OnTranslationComplete, 1 chains on OnTranslationAlmostComplete.
+; aiTurn for the second reference: 0 as is, 1 with a rotation speed, 2 SetAngle at every step.
+Function Begin(ObjectReference akCar, ObjectReference akSecond, int aiStyle, int aiTurn)
+    Load()
+    car = akCar
+    second = akSecond
+    style = aiStyle
+    turn = aiTurn
+    index = 0
+    running = true
+    RegisterForRemoteEvent(car, "OnTranslationComplete")
+    RegisterForRemoteEvent(car, "OnTranslationAlmostComplete")
+    RegisterForRemoteEvent(car, "OnTranslationFailed")
+    Step()
+EndFunction
+
+Function Cease()
+    running = false
+    if car
+        car.StopTranslation()
+        UnregisterForRemoteEvent(car, "OnTranslationComplete")
+        UnregisterForRemoteEvent(car, "OnTranslationAlmostComplete")
+        UnregisterForRemoteEvent(car, "OnTranslationFailed")
+    endif
+    if second
+        second.StopTranslation()
+    endif
+EndFunction
+
+Function Step()
+    int i = index
+    if i >= px.Length
+        Debug.Trace("COASTER end", 0)
+        Cease()
+        return
+    endif
+    index = i + 1
+    car.SplineTranslateTo(px[i], py[i], pz[i], ax[i], ay[i], az[i], run[i], speed[i], 0.0)
+    if second
+        if turn == 1
+            second.SplineTranslateTo(px[i], py[i], pz[i], ax[i], ay[i], az[i], run[i], speed[i], 360.0)
+        else
+            second.SplineTranslateTo(px[i], py[i], pz[i], ax[i], ay[i], az[i], run[i], speed[i], 0.0)
+        endif
+        if turn == 2
+            second.SetAngle(0.0, 0.0, az[i])
+        endif
+    endif
+EndFunction
+
+Event ObjectReference.OnTranslationComplete(ObjectReference akSender)
+    if running && akSender == car && (style == 0 || index >= px.Length)
+        Step()
+    endif
+EndEvent
+
+Event ObjectReference.OnTranslationAlmostComplete(ObjectReference akSender)
+    if running && akSender == car && style == 1 && index < px.Length
+        Step()
+    endif
+EndEvent
+
+Event ObjectReference.OnTranslationFailed(ObjectReference akSender)
+    Debug.Trace("COASTER failed at " + index, 0)
+EndEvent
+
+Function Load()
+@LOAD@
+EndFunction

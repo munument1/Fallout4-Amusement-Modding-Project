@@ -1,0 +1,94 @@
+Scriptname P1NCoasterRails extends ObjectReference
+; aiRole: 0 moves both, 1 the cart only, 2 the rider only (two of these objects then give their orders in the same frame).
+; aiStride joins that many legs into one order.
+; SplineTranslateTo leaves along the object's own +Y. The cart model is turned so that +Y is its front; the player's heading
+; never follows the track, so the player (and with abStraight the cart too) goes in straight short legs instead.
+; Hanging the cart on the player with AttachTo did not move it (12-31).
+; Reading positions to correct the speed was slower than the drift it was meant to cure (12-31, one-match and two-match), so it is gone.
+; Cart and rider follow the same legs. Every leg has its own speed, worked out from the height of the rails.
+ObjectReference cart
+ObjectReference rider
+int index = 0
+int role = 0
+int stride = 1
+bool straight = false
+ObjectReference caller
+bool running = false
+@DECL@
+
+Function Prepare()
+    Load()
+EndFunction
+
+Function Begin(ObjectReference akCart, ObjectReference akRider, int aiRole, int aiStride, int aiFrom, bool abStraight)
+    cart = akCart
+    rider = akRider
+    role = aiRole
+    stride = aiStride
+    straight = abStraight
+    caller = cart
+    index = aiFrom
+    running = true
+    RegisterForRemoteEvent(caller, "OnTranslationComplete")
+    RegisterForRemoteEvent(caller, "OnTranslationAlmostComplete")
+    Step()
+EndFunction
+
+Function Cease()
+    running = false
+    if cart
+        if role < 2
+            cart.StopTranslation()
+        endif
+        UnregisterForRemoteEvent(caller, "OnTranslationComplete")
+        UnregisterForRemoteEvent(caller, "OnTranslationAlmostComplete")
+    endif
+    if rider && role != 1
+        rider.StopTranslation()
+    endif
+EndFunction
+
+Function Step()
+    int i = index
+    if i >= px.Length
+        Debug.Trace("COASTER end", 0)
+        Cease()
+        return
+    endif
+    int j = i
+    float span = run[i]
+    float secs = run[i] / speed[i]
+    int last = i + stride - 1
+    while j < last && j < px.Length - 1
+        j += 1
+        span += run[j]
+        secs += run[j] / speed[j]
+    endwhile
+    index = j + 1
+    if role < 2
+        if straight
+            cart.TranslateTo(px[j], py[j], pz[j], ax[j], ay[j], az[j], span / secs, 0.0)
+        else
+            cart.SplineTranslateTo(px[j], py[j], pz[j], ax[j], ay[j], az[j], span, span / secs, 0.0)
+        endif
+    endif
+    if role != 1
+        rider.TranslateTo(rx[j], ry[j], rz[j], bx[j], by[j], bz[j], span / secs, 0.0)
+    endif
+EndFunction
+
+Event ObjectReference.OnTranslationComplete(ObjectReference akSender)
+    if running && akSender == caller && index >= px.Length
+        Step()
+    endif
+EndEvent
+
+Event ObjectReference.OnTranslationAlmostComplete(ObjectReference akSender)
+    if running && akSender == caller && index < px.Length
+        Step()
+    endif
+EndEvent
+
+Function Load()
+@LOAD@
+EndFunction

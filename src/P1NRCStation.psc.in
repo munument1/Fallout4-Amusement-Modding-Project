@@ -1,0 +1,803 @@
+Scriptname P1NRCStation extends ObjectReference
+; The station reads the rails that stand around it, checks that they lead back to a station, works out the speed from their
+; height and sends the cart round. Using any rail of an unfinished track builds the way from its open end to the station.
+; The arithmetic of the completion is src/plan.py; keep the two alike.
+FormList Property Rails Auto Const
+Form Property CartForm Auto Const
+Form Property CarrierForm Auto Const
+Message Property MainMenu Auto Const
+Message Property SayOpen Auto Const
+Message Property SayGap Auto Const
+Message Property SayStall Auto Const
+Message Property SayDone Auto Const
+Message Property SayNoWay Auto Const
+Message Property SayBusy Auto Const
+Message Property SayGood Auto Const
+Message Property SayWork Auto Const
+Keyword Property WorkshopItem Auto Const
+int Property StationIndex Auto Const
+
+Struct Leg
+    float x
+    float y
+    float z
+    float ax
+    float ay
+    float az
+    float rx
+    float ry
+    float rz
+    float speed
+    float ride
+    float yaw
+    bool flip
+    float ox
+    float oy
+    float oz
+    float lean
+    bool turn
+    float oyaw
+    float olean
+EndStruct
+
+; ---- shape tables, written by coaster_kit.py ----
+@DECL@
+; ---- the rails found around the station ----
+int found = 0
+ObjectReference[] piece
+int[] kind
+float[] atx
+float[] aty
+float[] atz
+float[] ath
+float[] fnx
+float[] fny
+float[] fnz
+; ---- the course: positions in the lists above, and whether each is ridden backwards ----
+int count = 0
+int[] order
+bool[] back
+bool[] used
+float gap = 0.0
+float openx
+float openy
+float openz
+float openh
+int openpitch = 0
+; ---- the ride ----
+Leg[] legsA
+Leg[] legsB
+int legs = 0
+int now = 0
+int stall = -1
+float top = 0.0
+bool busy = false
+bool riding = false
+bool closed = false
+P1NRCCart cart
+Actor carrier
+InputEnableLayer hold
+Actor rider
+ObjectReference[] added
+int addedCount = 0
+
+Event OnActivate(ObjectReference akActor)
+    if akActor != Game.GetPlayer() || riding
+        return
+    endif
+    if busy
+        SayBusy.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        return
+    endif
+    if !closed
+        Connect(self as ObjectReference)
+        return
+    endif
+    int choice = MainMenu.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    if choice == 0
+        Ride(akActor as Actor)
+    elseif choice == 1
+        TakeBack()
+    elseif choice == 2
+        SayGood.Show(count, top / 70.0 * 3.6, 0, 0, 0, 0, 0, 0, 0)
+    endif
+EndEvent
+
+; A rail was used (or the station itself). False when that rail does not belong to this station's track.
+bool Function Connect(ObjectReference akRail)
+    if busy || riding
+        SayBusy.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        return true
+    endif
+    busy = true
+    Scan()
+    bool whole = Follow()
+    bool mine = false
+    int i = 0
+    while i < count && !mine
+        mine = piece[order[i]] == akRail
+        i += 1
+    endwhile
+    if mine
+        if !whole
+            if count < 2
+                SayOpen.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+            else
+                SayWork.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+                whole = Complete()
+                if !whole
+                    SayNoWay.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+                endif
+            endif
+        endif
+        if whole
+            Drive()
+            if stall >= 0
+                SayStall.Show(stall + 1, 0, 0, 0, 0, 0, 0, 0, 0)
+            else
+                closed = true
+                Park()
+                if addedCount > 0
+                    SayDone.Show(addedCount, top / 70.0 * 3.6, 0, 0, 0, 0, 0, 0, 0)
+                else
+                    SayGood.Show(count, top / 70.0 * 3.6, 0, 0, 0, 0, 0, 0, 0)
+                endif
+                Offer(false)
+            endif
+        endif
+    endif
+    busy = false
+    return mine
+EndFunction
+
+; Rails of a finished track stop offering the connection.
+Function Offer(bool abOn)
+    int i = 1
+    while i < count
+        P1NRCRail r = piece[order[i]] as P1NRCRail
+        if r
+            if abOn
+                r.Track = None
+            else
+                r.Track = self
+            endif
+            r.BlockActivation(!abOn, !abOn)
+        endif
+        i += 1
+    endwhile
+EndFunction
+
+; A rail was moved or scrapped.
+Function Opened(ObjectReference akRail)
+    if closed && !riding && piece.Find(akRail) >= 0
+        closed = false
+        Clean()
+        Offer(true)
+    endif
+EndFunction
+
+Function Clean()
+    if cart
+        cart.Disable(false)
+        cart.Delete()
+        cart = None
+    endif
+EndFunction
+
+; The cart waits in the middle of the station.
+Function Park()
+    int t = sfirst[StationIndex] + 1
+    float s = Math.sin(ath[0])
+    float c = Math.cos(ath[0])
+    if !cart
+        cart = PlaceAtMe(CartForm, 1, true, false, false) as P1NRCCart
+    endif
+    cart.SetPosition(atx[0] + tx[t] * c + ty[t] * s, aty[0] - tx[t] * s + ty[t] * c, atz[0] + tz[t])
+    cart.SetAngle(0.0, 0.0, Next(ath[0], 0.0))
+EndFunction
+
+; ---------------------------------------------------------------- reading the track
+Function Scan()
+    if !sfirst
+        Tables()
+    endif
+    piece = new ObjectReference[128]
+    kind = new int[128]
+    atx = new float[128]
+    aty = new float[128]
+    atz = new float[128]
+    ath = new float[128]
+    fnx = new float[128]
+    fny = new float[128]
+    fnz = new float[128]
+    found = 0
+    Take(self as ObjectReference, StationIndex)
+    ObjectReference[] near = FindAllReferencesOfType(Rails, 14000.0)
+    int i = 0
+    while i < near.Length && found < 128
+        ObjectReference r = near[i]
+        if r != self && !r.IsDisabled()
+            P1NRCRail q = r as P1NRCRail
+            if q
+                if !q.Track || q.Track == self
+                    Take(r, q.Shape)
+                endif
+            elseif r as P1NRCStation
+                Take(r, StationIndex)
+            endif
+        endif
+        i += 1
+    endwhile
+EndFunction
+
+Function Take(ObjectReference r, int k)
+    Note(r, k, r.GetPositionX(), r.GetPositionY(), r.GetPositionZ(), r.GetAngleZ())
+EndFunction
+
+Function Note(ObjectReference r, int k, float x, float y, float z, float h)
+    int n = found
+    piece[n] = r
+    kind[n] = k
+    atx[n] = x
+    aty[n] = y
+    atz[n] = z
+    ath[n] = h
+    float s = Math.sin(h)
+    float c = Math.cos(h)
+    fnx[n] = x + ex[k] * c + ey[k] * s
+    fny[n] = y - ex[k] * s + ey[k] * c
+    fnz[n] = z + ez[k]
+    found = n + 1
+EndFunction
+
+float Function Turn(float a)
+    while a > 180.0
+        a -= 360.0
+    endwhile
+    while a < -180.0
+        a += 360.0
+    endwhile
+    return a
+EndFunction
+
+; Follow the rails from this station. True when they reach a station again.
+bool Function Follow()
+    order = new int[128]
+    back = new bool[128]
+    used = new bool[128]
+    order[0] = 0
+    used[0] = true
+    count = 1
+    float x = fnx[0]
+    float y = fny[0]
+    float z = fnz[0]
+    float h = ath[0]
+    int pitch = 0
+    while true
+        int best = -1
+        bool rev = false
+        gap = 99999.0
+        int i = 0
+        while i < found
+            if !used[i] || i == 0
+                float dz = atz[i] - z
+                float dx = atx[i] - x
+                float dy = aty[i] - y
+                float d = dx * dx + dy * dy + dz * dz
+                if d < gap && i != order[count - 1]
+                    if d > 144.0 || (Math.abs(Turn(ath[i] - h)) < 4.0 && pa[kind[i]] == pitch)
+                        gap = d
+                        if d <= 144.0
+                            best = i
+                            rev = false
+                        endif
+                    endif
+                endif
+                if i > 0
+                    dz = fnz[i] - z
+                    dx = fnx[i] - x
+                    dy = fny[i] - y
+                    d = dx * dx + dy * dy + dz * dz
+                    if d <= 144.0 && d < gap && Math.abs(Turn(ath[i] + eh[kind[i]] + 180.0 - h)) < 4.0 && -pb[kind[i]] == pitch
+                        gap = d
+                        best = i
+                        rev = true
+                    endif
+                endif
+            endif
+            i += 1
+        endwhile
+        if best == 0
+            return true
+        endif
+        if best < 0 || count >= 127
+            gap = Math.sqrt(gap)
+            openx = x
+            openy = y
+            openz = z
+            openh = h
+            openpitch = pitch
+            return false
+        endif
+        order[count] = best
+        back[count] = rev
+        used[best] = true
+        count += 1
+        int k = kind[best]
+        if rev
+            x = atx[best]
+            y = aty[best]
+            z = atz[best]
+            h = ath[best] + 180.0
+            pitch = -pa[k]
+        else
+            x = fnx[best]
+            y = fny[best]
+            z = fnz[best]
+            h = ath[best] + eh[k]
+            pitch = pb[k]
+        endif
+        if k == StationIndex
+            return true
+        endif
+    endwhile
+    return false
+EndFunction
+
+; ---------------------------------------------------------------- speed from height
+float Function Atan2(float y, float x)
+    if x > 0.0001
+        return Math.atan(y / x)
+    elseif x < -0.0001
+        if y >= 0.0
+            return Math.atan(y / x) + 180.0
+        endif
+        return Math.atan(y / x) - 180.0
+    elseif y > 0.0
+        return 90.0
+    endif
+    return -90.0
+EndFunction
+
+float Function Near(float a, float old)
+    while a - old > 180.0
+        a -= 360.0
+    endwhile
+    while a - old < -180.0
+        a += 360.0
+    endwhile
+    return a
+EndFunction
+
+; The game keeps angles between -180 and 180 and blends them as plain numbers. The next angle is written so that the plain way
+; is the short way, and never lands on 180 itself, which may be kept with either sign.
+float Function Next(float a, float old)
+    a = Near(a, Turn(old))
+    if a > 179.5 && a < 180.5
+        return 179.5
+    elseif a < -179.5 && a > -180.5
+        return -179.5
+    endif
+    return a
+EndFunction
+
+Function Push(Leg g)
+    if legs < 128
+        legsA[legs] = g
+    elseif legs < 256
+        legsB[legs - 128] = g
+    endif
+    legs += 1
+EndFunction
+
+; where between the angles a and b does the engine's edge at 180 lie?  2 when it is not crossed
+float Function Edge(float a, float b)
+    if b > 180.0
+        return (179.5 - a) / (b - a)
+    elseif b < -180.0
+        return (-179.5 - a) / (b - a)
+    endif
+    return 2.0
+EndFunction
+
+Function Drive()
+    legsA = new Leg[128]
+    legsB = new Leg[128]
+    legs = 0
+    stall = -1
+    top = 0.0
+    float v = 180.0
+    float lx = 0.0
+    float ly = 0.0
+    float lz = 0.0
+    float qx = 0.0
+    float qy = 0.0
+    float qz = 0.0
+    float oax = 0.0
+    float oay = 0.0
+    float oaz = Next(ath[0], 0.0)
+    float ohd = Next(ath[0], 0.0)
+    float olean = 0.0
+    int n = 0
+    while n <= count
+        int o = 0
+        if n < count
+            o = order[n]
+        endif
+        int k = kind[o]
+        int w = way[k]
+        int a = sfirst[k]
+        int m = slast[k] - a
+        float h = ath[o]
+        float s = Math.sin(h)
+        float c = Math.cos(h)
+        int j = 1
+        int stop = m
+        if n == count || (n > 0 && k == StationIndex)
+            stop = 1                                 ; the cart stands in the middle of the station
+        endif
+        if w != 3 && ez[k] == 0.0 && eh[k] == 0.0 && m < 5
+            j = m
+        endif
+        bool rev = n < count && back[n]
+        float sign = 1.0
+        if rev
+            sign = -1.0
+        endif
+        while j <= stop
+            int t = a + j
+            if rev
+                t = a + m - j
+            endif
+            float x = atx[o] + tx[t] * c + ty[t] * s
+            float y = aty[o] - tx[t] * s + ty[t] * c
+            float z = atz[o] + tz[t]
+            float upx = ux[t] * c + uy[t] * s
+            float upy = -ux[t] * s + uy[t] * c
+            Leg g = new Leg
+            g.x = x
+            g.y = y
+            g.z = z
+            oax = Turn(oax)
+            ohd = Turn(ohd)
+            float wyaw = ohd
+            olean = Turn(olean)
+            float wlean = olean
+            float way_ = oay
+            oaz = Turn(oaz)
+            float wax = oax
+            float waz = oaz
+            g.ax = Next(Atan2(upy, uz[t]), oax)
+            g.ay = Near(-Math.asin(upx), oay)
+            g.az = Next(Atan2(sign * (fx[t] * c + fy[t] * s), sign * (rx[t] * c + ry[t] * s)), oaz)
+            if upx > 0.9995 || upx < -0.9995
+                ; standing upright towards east or west only the sum or the difference of the two other angles means anything:
+                ; leave the first as it was and work out the second
+                float ryy = sign * (ry[t] * c - rx[t] * s)
+                float fyy = sign * (fy[t] * c - fx[t] * s)
+                g.ax = oax
+                if upx < 0.0
+                    g.az = Next(oax - Atan2(ryy, fyy), oaz)
+                else
+                    g.az = Next(Atan2(-ryy, fyy) - oax, oaz)
+                endif
+            elseif g.ax - oax > 90.0 || g.ax - oax < -90.0
+                ; both angles jump half a turn where the cart stands upright: they have to cancel each other out
+                bool plus = (g.ax > oax) == (g.ay + oay > 0.0)
+                if plus && g.az < oaz - 90.0
+                    g.az += 360.0
+                elseif !plus && g.az > oaz + 90.0
+                    g.az -= 360.0
+                endif
+            endif
+            float hd = h + eh[k] * (t - a) / m
+            if rev
+                hd += 180.0
+            endif
+            g.yaw = Next(hd, ohd)
+            ohd = g.yaw
+            float fsin = Math.sin(hd)
+            float fcos = Math.cos(hd)
+            oax = g.ax
+            oay = g.ay
+            oaz = g.az
+            ; the carrier's origin is where the eyes are.  Its nose could follow the rail with Next(Atan2(upx * fsin + upy * fcos, uz[t]), olean),
+            ; but the game draws an actor's nose-up only once it stands still, so the view would jump at every halt: stay level
+            g.lean = 0.0
+            olean = g.lean
+            g.rx = x + upx * @HEAD@
+            g.ry = y + upy * @HEAD@
+            g.rz = z + uz[t] * @HEAD@
+            if n > 0 || j > 1
+                float d = Math.sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
+                float e = v * v - 2.0 * (686.7 * (z - lz) + 8.2 * d + 0.000022 * v * v * d)
+                if w == 1 && e < 90000.0
+                    e = 90000.0
+                elseif w == 2
+                    e = e - 2.0 * 340.0 * d
+                    if e < 67600.0
+                        e = 67600.0
+                    endif
+                elseif w == 4
+                    e = e - 1100.0 * d
+                    if e < 14400.0
+                        e = 14400.0
+                    endif
+                elseif w == 3
+                    e = 32400.0
+                    if n == 0
+                        e = 90000.0                  ; the station pushes the cart out
+                    endif
+                endif
+                if e < 3600.0
+                    if stall < 0
+                        stall = n
+                    endif
+                    e = 3600.0
+                endif
+                float u = Math.sqrt(e)
+                g.speed = (u + v) * 0.5
+                g.ride = g.speed * Math.sqrt((g.rx - qx) * (g.rx - qx) + (g.ry - qy) * (g.ry - qy) + (g.rz - qz) * (g.rz - qz)) / d
+                v = u
+                if u > top
+                    top = u
+                endif
+                float kx = Edge(wax, g.ax)
+                float kz = Edge(waz, g.az)
+                float ky = Edge(wyaw, g.yaw)
+                float kl = Edge(wlean, g.lean)
+                float k1 = kx
+                if ky < k1
+                    k1 = ky
+                endif
+                if kz < k1
+                    k1 = kz
+                endif
+                if kl < k1
+                    k1 = kl
+                endif
+                if k1 <= 1.0
+                    ; an object crossing 180 would be spun the long way round: go up to the edge, change the sign there, go on
+                    if k1 < 0.0
+                        k1 = 0.0
+                    endif
+                    float fax = wax + (g.ax - wax) * k1
+                    float fay = way_ + (g.ay - way_) * k1
+                    float faz = waz + (g.az - waz) * k1
+                    if k1 > 0.05
+                        Leg p1 = new Leg
+                        p1.x = lx + (x - lx) * k1
+                        p1.y = ly + (y - ly) * k1
+                        p1.z = lz + (z - lz) * k1
+                        p1.rx = qx + (g.rx - qx) * k1
+                        p1.ry = qy + (g.ry - qy) * k1
+                        p1.rz = qz + (g.rz - qz) * k1
+                        p1.ax = fax
+                        p1.ay = fay
+                        p1.az = faz
+                        p1.yaw = wyaw + (g.yaw - wyaw) * k1
+                        p1.lean = wlean + (g.lean - wlean) * k1
+                        p1.speed = g.speed
+                        p1.ride = g.ride
+                        Push(p1)
+                    endif
+                    if ky <= 1.0 || kl <= 1.0
+                        g.turn = true
+                        g.oyaw = wyaw + (g.yaw - wyaw) * k1
+                        if ky <= 1.0
+                            g.oyaw = -g.oyaw
+                        endif
+                        g.olean = wlean + (g.lean - wlean) * k1
+                        if kl <= 1.0
+                            g.olean = -g.olean
+                        endif
+                    endif
+                    g.flip = kx <= 1.0 || kz <= 1.0
+                    if kx <= 1.0
+                        fax = -fax
+                    endif
+                    if kz <= 1.0
+                        faz = -faz
+                    endif
+                    g.ox = fax
+                    g.oy = fay
+                    g.oz = faz
+                endif
+                Push(g)
+                if w == 4 && j == stop && legs < 256
+                    ; stand still for about three seconds: a tiny leg at a tiny speed
+                    Leg p = new Leg
+                    p.x = g.x + fsin * 3.0
+                    p.y = g.y + fcos * 3.0
+                    p.z = g.z
+                    p.ax = g.ax
+                    p.ay = g.ay
+                    p.az = g.az
+                    p.yaw = g.yaw
+                    p.lean = g.lean
+                    p.rx = g.rx + fsin * 3.0
+                    p.ry = g.ry + fcos * 3.0
+                    p.rz = g.rz
+                    p.speed = 1.0
+                    p.ride = 1.0
+                    Push(p)
+                endif
+            endif
+            lx = x
+            ly = y
+            lz = z
+            qx = g.rx
+            qy = g.ry
+            qz = g.rz
+            j += 1
+        endwhile
+        n += 1
+        if n == count && order[count - 1] != 0 && kind[order[count - 1]] == StationIndex
+            n = count + 1                            ; ended at another station
+        endif
+    endwhile
+    if legs > 256
+        legs = 256
+        stall = count - 1
+    endif
+EndFunction
+
+; ---------------------------------------------------------------- the ride
+Function Ride(Actor akRider)
+    busy = true
+    Park()
+    int t = sfirst[StationIndex] + 1
+    float h = ath[0]
+    float x = atx[0] + ty[t] * Math.sin(h)
+    float y = aty[0] + ty[t] * Math.cos(h)
+    hold = InputEnableLayer.Create()
+    hold.EnableMovement(false)
+    hold.EnableFighting(false)
+    hold.EnableCamSwitch(false)
+    hold.EnableActivate(false)
+    hold.EnableSneaking(false)
+    hold.EnableVATS(false)
+    hold.EnableFavorites(false)
+    hold.EnableFastTravel(false)
+    Game.ForceFirstPerson()
+    carrier = PlaceAtMe(CarrierForm, 1, true, false, false) as Actor
+    carrier.EnableAI(false, false)
+    carrier.SetPosition(x, y, atz[0] + @HEAD@)
+    float first = Next(h, 0.0)
+    if legsA[0].turn
+        first = legsA[0].oyaw
+    endif
+    carrier.SetAngle(0.0, 0.0, first)
+    rider = akRider
+    rider.SnapIntoInteraction(carrier as ObjectReference)
+    int wait = 0
+    while rider.GetSitState() != 3 && wait < 40
+        Utility.Wait(0.2)
+        wait += 1
+    endwhile
+    if rider.GetSitState() != 3
+        Leave()
+        busy = false
+        return
+    endif
+    riding = true
+    now = 0
+    cart.Ready(self, legsA, legsB, legs)
+    P1NRCView.Follow(cart, 102.0, -40.0)      ; where the seated player's own eyes are on a level cart
+    RegisterForRemoteEvent(cart, "OnTranslationAlmostComplete")
+    RegisterForRemoteEvent(cart, "OnTranslationComplete")
+    cart.CallFunctionNoWait("Go", new Var[0])
+    Go()
+EndFunction
+
+Function Go()
+    if now >= legs
+        Leave()
+        return
+    endif
+    Leg g
+    if now < 128
+        g = legsA[now]
+    else
+        g = legsB[now - 128]
+    endif
+    now += 1
+    float u = g.ride
+    if g.turn && now > 1
+        ; the engine spins an actor crossing 180 the long way round, and SetAngle would throw the passenger out:
+        ; let it turn round on the spot within a single picture, then make up for the time that took
+        Leg p
+        if now <= 129
+            p = legsA[now - 2]
+        else
+            p = legsB[now - 130]
+        endif
+        carrier.TranslateTo(p.rx, p.ry, p.rz + 1.0, g.olean, 0.0, g.oyaw, 20000.0, 0.0)
+        Utility.Wait(0.02)
+        float d = Math.sqrt((g.rx - p.rx) * (g.rx - p.rx) + (g.ry - p.ry) * (g.ry - p.ry) + (g.rz - p.rz) * (g.rz - p.rz))
+        ; arrive together with the cart, wherever it has got to meanwhile
+        float cx = g.x - cart.GetPositionX()
+        float cy = g.y - cart.GetPositionY()
+        float cz = g.z - cart.GetPositionZ()
+        float left = Math.sqrt(cx * cx + cy * cy + cz * cz) / g.speed
+        if d > u * 2.5 * left
+            u = u * 2.5
+        elseif d > u * left
+            u = d / left
+        endif
+    endif
+    carrier.TranslateTo(g.rx, g.ry, g.rz, g.lean, 0.0, g.yaw, u, 0.0)
+EndFunction
+
+Event ObjectReference.OnTranslationAlmostComplete(ObjectReference akSender)
+    if riding && now < legs
+        Go()
+    endif
+EndEvent
+
+Event ObjectReference.OnTranslationComplete(ObjectReference akSender)
+    if riding && now >= legs
+        ; the arrival of the leg before may be told late: only the end of the track counts
+        Leg g
+        if legs <= 128
+            g = legsA[legs - 1]
+        else
+            g = legsB[legs - 129]
+        endif
+        float dx = cart.GetPositionX() - g.x
+        float dy = cart.GetPositionY() - g.y
+        if dx * dx + dy * dy < 400.0
+            Go()
+        endif
+    endif
+EndEvent
+
+Function Leave()
+    P1NRCView.Release()
+    if riding
+        UnregisterForRemoteEvent(cart, "OnTranslationAlmostComplete")
+        UnregisterForRemoteEvent(cart, "OnTranslationComplete")
+        carrier.StopTranslation()
+    endif
+    if hold
+        hold.Delete()
+        hold = None
+    endif
+    if carrier && rider.GetSitState() != 0
+        carrier.EnableAI(true, false)     ; a sleeping carrier does not let its passenger go
+        int wait = 0
+        while rider.GetSitState() != 0 && wait < 100
+            if wait % 20 == 3 && rider.GetSitState() == 3
+                carrier.Activate(rider as ObjectReference, false)     ; using the seat again is what makes the player stand up
+            endif
+            Utility.Wait(0.1)
+            wait += 1
+        endwhile
+    endif
+    float h = GetAngleZ()
+    rider.MoveTo(self, 130.0 * Math.cos(h) + 256.0 * Math.sin(h), 256.0 * Math.cos(h) - 130.0 * Math.sin(h), 20.0, false)
+    if carrier
+        carrier.Disable(false)
+        carrier.Delete()
+        carrier = None
+    endif
+    if hold
+        hold.Delete()
+        hold = None
+    endif
+    riding = false
+    busy = false
+EndFunction
+
+Event OnWorkshopObjectDestroyed(ObjectReference akReference)
+    closed = false
+    Clean()
+    Offer(true)
+EndEvent
+
+Event OnWorkshopObjectMoved(ObjectReference akReference)
+    closed = false
+    Clean()
+    Offer(true)
+EndEvent
+@CLOSE@

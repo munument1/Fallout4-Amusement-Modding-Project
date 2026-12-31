@@ -1,0 +1,106 @@
+{
+ "station": [
+  {
+   "name": "P-P1NRC-Deck",
+   "pos": [
+    80,
+    256,
+    0
+   ],
+   "direction": [
+    1,
+    0,
+    0
+   ],
+   "wxyz": [
+    1.0,
+    0,
+    0,
+    0.0
+   ],
+   "parent": "WorkshopConnectPoints",
+   "scale": 1
+  }
+ ],
+ "DLC04_RC_Support03": [
+  {
+   "name": "P-P1NRC-Pole",
+   "pos": [
+    -0.0859375,
+    0.1328125,
+    -397.75
+   ],
+   "direction": [
+    0,
+    0,
+    -1
+   ],
+   "wxyz": [
+    0.7071067811865476,
+    0,
+    0.7071067811865476,
+    0
+   ],
+   "parent": "WorkshopConnectPoints",
+   "scale": 1,
+   "foot_span": [
+    35.640625,
+    35.109375
+   ]
+  }
+ ],
+ "DLC04_RC_Support02": [
+  {
+   "name": "P-P1NRC-Pole",
+   "pos": [
+    2.7890625,
+    2.8828125,
+    -1042.0
+   ],
+   "direction": [
+    0,
+    0,
+    -1
+   ],
+   "wxyz": [
+    0.7071067811865476,
+    0,
+    0.7071067811865476,
+    0
+   ],
+   "parent": "WorkshopConnectPoints",
+   "scale": 1,
+   "foot_span": [
+    35.640625,
+    35.109375
+   ]
+  }
+ ],
+ "DLC04_RC_Support01": [
+  {
+   "name": "P-P1NRC-Pole",
+   "pos": [
+    0.0,
+    0.0,
+    -2370.0
+   ],
+   "direction": [
+    0,
+    0,
+    -1
+   ],
+   "wxyz": [
+    0.7071067811865476,
+    0,
+    0.7071067811865476,
+    0
+   ],
+   "parent": "WorkshopConnectPoints",
+   "scale": 1,
+   "foot_span": [
+    44.625,
+    43.9375
+   ]
+  }
+ ]
+}
