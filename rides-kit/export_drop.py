@@ -5,13 +5,13 @@ from nifkit import *
 import neon as N_
 import drop as T
 from ship import Mesh
-G=686.7;UP=88.;TOP=8          # fall in GU/s2, climb in GU/s, tallest tower in sections
+G=686.7;UP=88.;TOP=40         # fall in GU/s2, climb in GU/s (faster on tall towers, see ride), tallest tower in sections
 def made(fn,*a):M=Mesh();fn(M,False,*a);return M
 def ease(L,v,r=.9):
     """time for a distance at a speed with soft ends -> (seconds, function)"""
     T_=L/v+r;return T_,lambda t:np.where(t<r,v*t*t/(2*r),np.where(t<T_-r,v*(t-r/2),L-v*np.maximum(T_-t,0)**2/(2*r)))
 def ride(n):
-    H=T.SEC*n-152.;t1,rise=ease(H,UP);t2=t1+1.4;t3,turn=ease(2*math.pi,2*math.pi/11.,1.6);t4=t2+t3+1.9;d=H*.68;tf=math.sqrt(2*d/G);v=G*tf;b=H-d;tb=2*b/v;A=t4+tf+tb+2.6
+    H=T.SEC*n-152.;t1,rise=ease(H,max(UP,H/32));t2=t1+1.4;t3,turn=ease(2*math.pi,2*math.pi/11.,1.6);t4=t2+t3+1.9;d=H*.68;tf=math.sqrt(2*d/G);v=G*tf;b=H-d;tb=2*b/v;A=t4+tf+tb+2.6
     def z(t):
         u=t-t4;w=u-tf;return np.where(t<t1,rise(t),np.where(u<0,H,np.where(u<tf,H-G*u*u/2,np.where(w<tb,b-v*w+v*v/(4*b)*w*w,-5*np.sin(np.minimum(w-tb,9)*8)*np.exp(-2.2*np.maximum(w-tb,0))*np.clip((A-t)/.8,0,1)+0))))
     t=np.r_[np.arange(0,t4,.1),np.arange(t4,A,1/30),A];Z=z(t);Z[-1]=0;q=np.arange(0,t3+.05,.1);return float(A),float(t4),(t,np.c_[0*t,0*t,Z]),(np.r_[0,t2+q,A],np.r_[0,turn(np.minimum(q,t3)),2*math.pi]),H,v

@@ -1,0 +1,125 @@
+{
+ "halls": [
+  {
+   "name": "hall north",
+   "ko": "대공동 북쪽 아트리움",
+   "near": [
+    -950,
+    7600,
+    276
+   ],
+   "from": 4,
+   "to": 9,
+   "across": 5
+  },
+  {
+   "name": "hall west",
+   "ko": "대공동 서쪽 아트리움",
+   "near": [
+    -2133,
+    9617,
+    276
+   ],
+   "from": 5,
+   "to": 9,
+   "across": 5
+  },
+  {
+   "name": "cliff house",
+   "ko": "서쪽 절벽 속 건물",
+   "near": [
+    -1904,
+    5282,
+    276
+   ],
+   "from": 0,
+   "to": 7,
+   "across": 3,
+   "dive": 3
+  },
+  {
+   "name": "west gallery",
+   "ko": "서남쪽 동굴 건물",
+   "near": [
+    -5989,
+    -529,
+    -684
+   ],
+   "from": 3,
+   "to": 6,
+   "across": 3,
+   "floors": 2
+  },
+  {
+   "name": "south gallery",
+   "ko": "남쪽 동굴 건물",
+   "near": [
+    -1063,
+    -3018,
+    -236
+   ],
+   "from": 1,
+   "to": 3,
+   "across": 3,
+   "floors": 2
+  },
+  {
+   "name": "middle gallery",
+   "ko": "가운데 동굴 건물",
+   "near": [
+    -1881,
+    -1811,
+    -300
+   ],
+   "from": 3,
+   "to": 6,
+   "across": 3,
+   "floors": 2
+  },
+  {
+   "name": "east gallery",
+   "ko": "동쪽 통로 건물",
+   "near": [
+    236,
+    2097,
+    -172
+   ],
+   "from": 1,
+   "to": 3,
+   "across": 3,
+   "floors": 2
+  },
+  {
+   "name": "hall east",
+   "ko": "대공동 동쪽 아트리움",
+   "near": [
+    -42,
+    6096,
+    276
+   ],
+   "from": 2,
+   "to": 5,
+   "across": 5
+  }
+ ],
+ "front": [
+  [
+   [
+    -1776.0,
+    4514.0
+   ],
+   270,
+   -1,
+   1
+  ],
+  [
+   [
+    -2400.0,
+    6306.0
+   ],
+   270,
+   -2,
+   2
+  ]
+ ]
+}

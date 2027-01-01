@@ -114,8 +114,8 @@ EndFunction
 
 ; how many sections stand on one another here, with the head on top; 0 without a head
 Int Function Height()
-    ObjectReference[] mids = FindAllReferencesOfType(Section, 2600.0)
-    ObjectReference[] heads = FindAllReferencesOfType(Head, 2600.0)
+    ObjectReference[] mids = FindAllReferencesOfType(Section, 11000.0)
+    ObjectReference[] heads = FindAllReferencesOfType(Head, 11000.0)
     int n = 1
     while n < Seconds.Length
         float z = GetPositionZ() + 62.0 + 256.0 * n
