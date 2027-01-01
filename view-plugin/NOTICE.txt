@@ -1,0 +1,3 @@
+P1NCoasterView.dll tilts the first-person camera with the cart and the seats of Wasteland Coasters.
+It is free software under the GNU General Public License, version 3 (LICENSE.txt). Its source is main.cpp in this folder.
+It is built with CommonLibF4 3.0.0 (https://github.com/alandtse/CommonLibF4, GPL-3.0 with the modding exception) and spdlog (MIT).

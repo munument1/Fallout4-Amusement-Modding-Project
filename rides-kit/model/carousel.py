@@ -6,22 +6,20 @@ from clay import unit
 from ship import Mesh,sweep,ring,bar,pipe,turned,bolt,rivet,slab
 from drop import signed,band,bulb
 DECK=46.;RIM=432.;FLOOR=404.;N=12;EAVE=296.;COL=104.;PEAK=486.
-OUTER,INNER=338.,212.;BACK=66.          # radii of the two rows; height of a horse's back above the floor
+OUTER,INNER=338.,212.;BACK=91.          # radii of the two rows; height of a horse's back above the floor
 def poly(r,k=N,off=.5):q=(np.arange(k)+off)*math.tau/k-math.pi/2;return np.c_[r*np.cos(q),r*np.sin(q)]
 def base(M,hi):
     """plinth of upright boards between two hoops, with steps"""
     n=72;w=math.tau/n;rng=np.random.default_rng(3)
     for i in range(n):
-        q=(i+.5)*w;c=np.array([math.cos(q),math.sin(q),0]);t=np.array([-c[1],c[0],0]);front=abs(math.remainder(q+math.pi/2,math.tau))<.235
-        if front:continue
+        q=(i+.5)*w;c=np.array([math.cos(q),math.sin(q),0]);t=np.array([-c[1],c[0],0]);
         r=RIM-7+rng.uniform(-1.2,.8);h=RIM*w/2-.5;a=rng.uniform(-.012,.012);b=r*c;T=t*math.cos(a)+c*math.sin(a)
         if hi or i%2==0:
             m=1. if hi else 2.;o=t*(0 if hi else h+.5);M.add(*sweep([b+o+np.array([0,0,-14]),b+o+np.array([0,0,DECK-6])],bar(h*2*m,4,.9),up=T),'woodred')
     M.add(*band(RIM-14,RIM+1,DECK-8,DECK,n if hi else 48,1.6),'woodcream');M.add(*band(RIM-13,RIM,-22,6,n if hi else 48,1.6),'woodcream');M.add(*band(FLOOR+1.5,RIM-13,DECK-7,DECK-1,n if hi else 48,1),'woody')
     for i,(h,d) in enumerate(((DECK*.75,0),(DECK*.5,26),(DECK*.25,52))):          # three steps
         y=-RIM-26-d;M.add(*slab(-92,92,y,y+34,h-4.5,h,1.3),'woody');M.add(*slab(-90,90,y+2,y+7,-24,h-4,1),'woodred')
-    for x in(-91,91):
-        v=[(x+e,a,h) for e in(-2.4,2.4) for a,h in((-RIM+18,-24),(-RIM+18,DECK*.75-5),(-RIM-26,DECK*.75-5),(-RIM-26,DECK*.5-5),(-RIM-52,DECK*.5-5),(-RIM-52,DECK*.25-5),(-RIM-78,DECK*.25-5),(-RIM-78,-24))];M.add(v,[(0,1,2,7),(2,3,4,7),(4,5,6,7),(15,10,9,8),(15,12,11,10),(15,14,13,12)]+[(i,(i+1)%8,8+(i+1)%8,8+i) for i in range(8)],'woodred')
+    for i,h in enumerate((DECK*.75,DECK*.5,DECK*.25)):M.add(*slab(-89,89,-RIM-22-26*i,-RIM+(20 if i==0 else 4.5-26*i),-24,h-4,1),'woodred')          # solid under every step, none inside another
     for i in range(24):
         q=(i+.5)*math.tau/24
         if abs(math.remainder(q+math.pi/2,math.tau))>.28:bulb(M,(math.cos(q)*(RIM-1),math.sin(q)*(RIM-1),DECK-4),(math.cos(q),math.sin(q),0),hi,.8)
@@ -33,6 +31,7 @@ def deck(M,hi):
         n=12 if hi else 1;e=np.linspace(COL-14,R,n+1)
         for u,U in zip(e,e[1:]):
             g=.5 if hi else 0.;k=math.tan(math.pi/N);v=[(*(m*r+t*s*r*k*.998),h) for h in(DECK-5,DECK) for r,s in((u+g,-1),(U-g,-1),(U-g,1),(u+g,1))];M.add(v,[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],'woodturn',False)
+    M.add(*band(FLOOR*math.cos(math.pi/N)-7,FLOOR,DECK-7,DECK+1.4,72 if hi else 48,1.2),'gold')          # brass hoop: closes the straight fans to a circle
 def turned8(M,prof,mat,n=8,off=.5):
     P=poly(1.,n,off);v=[(x*r,y*r,h) for r,h in prof for x,y in P];f=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(len(prof)-1) for j in range(n)];M.add(v,f+[tuple(range(n))[::-1],tuple((len(prof)-1)*n+j for j in range(n))],mat)
 def column(M,hi):
@@ -44,12 +43,13 @@ def column(M,hi):
             for s in(-1,1):M.add(*sweep([P(s*(w-9),z-5,1),P(s*(w-9),Z+5,1)],bar(6,5,1.4),up=t),'gold')
             for h in(z-2,Z+2):M.add(*sweep([P(-w+9,h,1),P(w-9,h,1)],bar(6,5,1.4),up=(0,0,1)),'gold')
         for s in(-1,1):M.add(*turned([(3.4,0),(3.4,6),(2.6,8),(2.6,EAVE-DECK-58),(3.4,EAVE-DECK-56),(3.4,EAVE-DECK-48)],P(s*(w-1),DECK+25,1),(0,0,1),10 if hi else 5),'gold') if s>0 else None
-TORN={(2,5,1),(2,5,2),(2,4,1),(7,3,3),(7,4,3),(9,6,2)}          # panel, row, column without cloth
+TORN=set()          # holes in the cloth looked like slots cut with a ruler
 def canopy(M,hi):
     """twelve gores of cloth that sag between the ribs; two torn places"""
-    P=poly(1.,N,.5);nu,nv=(16,12) if hi else (8,6);R=RIM+2;rng=np.random.default_rng(8)
+    P=poly(1.,N,.5);nu,nv=(24,24) if hi else (8,6);R=RIM+2;rng=np.random.default_rng(8)
     def at(i,a,b):          # a: 0 at the eaves .. 1 at the top; b across the gore
-        r=R+(26-R)*a;p=P[i]*(1-b)+P[(i+1)%N]*b;z=EAVE+34+(PEAK-EAVE-34)*(a**1.12)-9*math.sin(math.pi*b)*math.sin(math.pi*min(1,a*1.05))**.7*(1-a*.5);return np.array([p[0]*r,p[1]*r,z])
+        k=math.sin(math.pi*a)*math.sin(math.pi*b);a,b=a+k*.05*math.sin(19*b+2.3*i),b+k*.075*math.sin(23*a+3.1*i)          # holes with crooked edges
+        r=R+(26-R)*a;p=P[i]*(1-b)+P[(i+1)%N]*b;z=EAVE+34+(PEAK-EAVE-34)*(a**1.12)-19*math.sin(math.pi*b)*max(0,math.sin(math.pi*min(1,a*1.05+.12)))**.7*(1-a*.45)+(1.5*math.sin(b*math.pi*7+i)*math.sin(math.pi*b)*(1-a) if hi else 0);return np.array([p[0]*r,p[1]*r,z])
     for i in range(N):
         v=[];f=[]
         for side in(0,1):
@@ -61,7 +61,7 @@ def canopy(M,hi):
             for (da,db),(m,n) in(((-1,0),(0,1)),((0,1),(1,2)),((1,0),(2,3)),((0,-1),(3,0))):
                 if (a+da,b+db) not in S_:f.append((q[n],q[m],k+q[m],k+q[n]))
         M.v+=[tuple(p) for p in v];o=len(M.v)-len(v);M.f+=[tuple(o+j for j in q) for q in f];M.m+=['cloth']*len(f);M.s+=[True]*len(f);M.side+=[M.now]*len(f)          # wound outward already
-        q=[at(i,a,0)+np.array([0,0,-5.5]) for a in np.linspace(0,1,7)];M.add(*sweep(q,bar(9,5,1),up=(0,0,1)),'wood')          # rib
+        q=[at(i,a,0)+np.array([0,0,-5.5]) for a in np.linspace(0,1,7)];M.add(*sweep(q,bar(9,5,1),up=(0,0,1)),'wood');M.add(*pipe([at(i,a,0)+np.array([0,0,1.2]) for a in np.linspace(0,.985,7)],2.6,10 if hi else 5,2),'cloth')          # rib and the seam over it
         r=P[i];M.add(*sweep([(*(r*(COL+6)),EAVE+2),(*(r*(RIM-6)),EAVE+14)],bar(12,6,1.2),up=(0,0,1)),'wood');M.add(*sweep([(*(r*250),EAVE+7),(*(r*250),at(i,(R-250)/(R-26),0)[2]-8)],bar(5,5,.8),up=(1,0,0)),'wood')
     M.add(*turned([(30,PEAK-10),(32,PEAK-4),(26,PEAK+2),(13,PEAK+5),(11,PEAK+10),(22,PEAK+19),(24,PEAK+26),(19,PEAK+36),(8,PEAK+42),(6,PEAK+46),(9,PEAK+51),(6,PEAK+58),(1.5,PEAK+68)],(0,0,0),(0,0,1),28 if hi else 14),'gold')
     for i in range(N):          # bulbs that hang below the boards
@@ -132,7 +132,6 @@ def cutout(c,outer,region,inner):c.f=np.maximum(np.maximum(outer,-inner),region)
 def bridle(c):
     c.f[:]=1e3;w=(slice(None),)*3;P=[(48,0,53,8.2),(58,0,48,7),(68,0,40,5.2),(76,0,34,4.7)];Pj=[(51,0,45,6.8),(59,0,41,5),(70,0,33,3.4)];c.add(c.chain(P,(1,.78,1)),5);c.add(c.chain(Pj,(1,.8,1)),4);b=c.f.copy();s=c.X*.82-c.Z*.57
     f=np.minimum(np.abs(s-34)-1.7,np.abs(s-14.5)-1.7);c.f=np.maximum(np.maximum(b-1.2,-(b-.0)),f)
-    for y in(-1,1):c.add(c.chain([(56,y*7.4,43,1.3),(64,y*6,39,1.3)]),.8);c.add(c.ball((65,y*6,38,),2.3),.6);c.add(c.chain([(65,y*6,36,1.),(46,y*10.6,22,1.),(26,y*9,24,1.),(16,0,24,1.)]),.6)
     return c
 def pole(M,hi):
     z,Z=-BACK-0.,EAVE-DECK-BACK+4          # from the floor to the beams, about the horse's back
@@ -141,6 +140,7 @@ def pole(M,hi):
     else:M.add(*turned([(3.1,z),(3.1,Z)],(0,0,0),(0,0,1),6),'gold')
     M.add(*turned([(9,z),(9,z+3),(6.4,z+5),(5.2,z+9),(6,z+12),(4,z+14)],(0,0,0),(0,0,1),18 if hi else 8),'gold')
 def stirrups(M,hi):
+    for s in(-1,1):M.add(*pipe([(69,s*4.6,36),(60,s*7.6,34),(50,s*10.4,29),(40,s*12.4,25),(30,s*11.6,25),(20,s*3,27)],.9,8 if hi else 5,4 if hi else 2),'leather')          # reins
     for s in(-1,1):M.add(*sweep([(2,s*17.6,-4),(2,s*20,-24)],bar(3.4,1.2,.3),up=(1,0,0)),'leather');M.add(*pipe([(2,s*20,-23),(7,s*20,-30),(6,s*20,-36),(-2,s*20,-36),(-3,s*20,-30),(2,s*20,-23)],1.1,8 if hi else 4,4 if hi else 1),'gold')
 def objects(sheet,hi):
     import bpy,clay as Q,bake as B
@@ -161,4 +161,5 @@ def objects(sheet,hi):
     if M.f:L.insert(0,B.objects(sheet+'m',M,(0,5,6)))
     return L
 SHEETS=['caro_base','caro_top','caro_horse']
+TOY,LIFT,PIERCE=1.9,20.,3.          # Buttercup: how much larger than the toy, how high her hooves hang, where the pole goes through her
 PLACES=[(OUTER,i*45.+22.5,(i%2)*2) for i in range(8)]+[(INNER,i*45.,1+(i%2)*2) for i in range(8)]          # radius, angle, group

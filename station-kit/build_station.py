@@ -9,7 +9,9 @@ S=struct.pack
 A=BA2(V.DATA/'DLCNukaWorld - Main.ba2')
 base=A.get(V.P+'dlc04_rc_rail01_straight.nif')
 donor=hk.Pack(nif.Nif(BA2(V.DATA/'DLCworkshop01 - Main.ba2').get(r'meshes\dlc02\setdressing\workshop\concretewalls\workshopconcretemidfloor01.nif')).b[4])
-materials=[r'materials\dlc04\architecture\paintedmetal01.bgsm',r'materials\dlc04\setdressing\games\dlc04_nukacade_metaltrim01.bgsm',r'materials\dlc04\setdressing\zootreehouse\dlc04shackwoodplanks01.bgsm']
+materials=[r'materials\dlc04\architecture\paintedmetal01.bgsm',r'materials\dlc04\setdressing\games\dlc04_nukacade_metaltrim01.bgsm',r'materials\dlc04\setdressing\zootreehouse\dlc04shackwoodplanks01.bgsm',r'materials\P1NCoaster\tile_wood.bgsm',r'materials\P1NCoaster\tile_red.bgsm',r'materials\P1NCoaster\ride_bulb.bgsm',r'materials\P1NCoaster\tile_mustard.bgsm',r'materials\P1NCoaster\tile_black.bgsm']          # the planks of the base game are a sheet of many boards, which came out as a patchwork
+YELLOW,BLACK=6,7
+PLANK=3
 node='WorkshopConnectPoints'
 def port(kind,pos,d):
     x,y,z=d
@@ -30,7 +32,7 @@ def packvec(v):return np.clip(np.rint((v+1)*127.5),0,255).astype('u1')
 class Part:
     def __init__(self,name):
         self.name=name
-        self.faces=[[],[],[]];self.hit=[];self.walk=[];self.ports=[]
+        self.faces=[[] for _ in materials];self.hit=[];self.walk=[];self.ports=[]
     def snap(self,k,p,d):self.ports.append(port(k,p,d))
     def solid(self,*args,walk=False):
         h=havok.hexa(args)
@@ -49,7 +51,7 @@ class Part:
     def pole(self,x,y,a,b,w,m=1):
         self.beam((x,y,a),(x,y,b),w,m=m,sides=12)
     def boards(self,x,X,y,Y,z):
-        for j in range(y,Y,16):self.box(x,X,j+.22,j+15.78,z-6,z,2)
+        for j in range(y,Y,16):self.box(x,X,j+.22,j+15.78,z-6,z,PLANK)
         for i in (x+10,(x+X)/2,X-10):self.box(i-5,i+5,y+.5,Y-.5,z-19,z-6)
         for j in (y+10,Y-10):self.box(x+1,X-1,j-5,j+5,z-26,z-19,1)
     def fence(self,x,y,z,a,b,c,lift=0):
@@ -67,7 +69,7 @@ class Part:
         dz=(end-z)/8
         for j in range(8):
             f=y+(0 if ground else 3)+j*189/8;h=z+dz*(j+(dz<0))
-            self.box(x+1,x+127,f,f+23.34,h-6,h,2)
+            self.box(x+1,x+127,f,f+23.34,h-6,h,PLANK)
             self.box(x+2,x+126,f+(.3 if dz>0 else 21),f+(3 if dz>0 else 23.25),h-7,h-5,0)
         for i in (x+10,x+118):
             self.beam((i,y+7,z-18),(i,y+185,end-18),9,22)
@@ -189,6 +191,28 @@ def boarding():
         for x in(-10,10):
             p.box(x-1.5,x+1.5,y,y+20,-17,-3,1);p.box(x-(5 if x<0 else 2),x+(2 if x<0 else 5),y+6,y+14,-20,-10,0)
     return p
+def motors(name='boost'):
+    """What makes a launch rail: linear motors between the tubes, lit arrows that point along the track, and a warning board in yellow and black
+    hanging under each tube.  Built straight, then bent like the rail itself."""
+    p=Part(name);n=K.P[name][2];m=round((n-32)/48);d=(n-16)/m
+    for i in range(m):
+        y=10+i*d;p.box(-9,9,y,y+d-10,-22,-8,4);p.box(-3,3,y+3,y+d-13,-8,-3,0)
+        for s in(-1,1):p.box(min(s*9,s*30),max(s*9,s*30),y+4,y+d-14,-20,-15,0);p.beam((s*27,y+2,-4),(s*3,y+26,-1.5),7,2.6,5)
+    k=round(n/64)
+    for s in(-1,1):
+        a,b=sorted((s*45,s*48))
+        for i in range(k):
+            y,Y=[8+(n-16)*w/k for w in(i,i+1)];p.box(a,b,y,Y,-66,-40,YELLOW)
+            if i%2==0:p.box(min(s*20,s*46),max(s*20,s*46),(y+Y)/2-3,(y+Y)/2+3,-44,-39,0)
+        q=round((n-60)/40)
+        for i in range(q):
+            y=12+(n-24-46)*i/(q-1)
+            for x,o in((b+.5,1),(a-.5,-1)):
+                f=[(x,y,-65.4),(x,y+20,-65.4),(x,y+46,-40.6),(x,y+26,-40.6)];p.faces[BLACK].append(np.array(f if o>0 else f[::-1],float))
+    if K.P[name][3:6]!=(0,0,0):
+        def warp(f):r=[(K.frame(name,v[1]/n),v) for v in f];return np.array([c+F@np.array([v[0],0,v[2]]) for (c,F),v in r])
+        p.faces=[[warp(f) for f in g] for g in p.faces]
+    return p
 def steps():
     p=Part('deck_stairs');p.flight(-64,-192,-110,0,True);p.snap('Deck',(0,0,0),Y);return p
 CORNER=[(-5,8),(261,8),(261,314),(-5,314)]
@@ -211,21 +235,44 @@ def steady(p):
     joined by a pair that looks sideways instead: up becomes -Y, down +Y.  The game pairs a name with itself, so the legs of two decks side by side were taken for a joint and nothing snapped;
     as in the vanilla kits the lower one is called X-Dif, which only takes an X."""
     p.ports=[port(q['name'][8:]+('' if q['direction'][2]>0 else '-Dif'),q['pos'],(0,-1 if q['direction'][2]>0 else 1,0)) if abs(q['direction'][2])>.9 else q for q in p.ports];return p
+def edges(x,X,y,Y,z,sides='xXyY',step=128,frames=()):
+    """Joints for the scaffolding of the Contraptions Workshop along the free edges of one of our floors.  The game's pieces look along the edge, clockwise, and end 128 apart; their
+    floor lies 2 under its joint and their stairs end 16 under theirs, so both come out level with ours.  Only the names that our own parts do not answer are used."""
+    out=[]
+    def put(name,p,d):q=port('',p,d);q['name']=name;out.append(q)
+    rows=dict(x=[((x,v),(0,1,0)) for v in np.arange(y+64,Y,step)],X=[((X,v),(0,-1,0)) for v in np.arange(y+64,Y,step)],y=[((v,y),(-1,0,0)) for v in np.arange(x+64,X,step)],Y=[((v,Y),(1,0,0)) for v in np.arange(x+64,X,step)])
+    for s in sides:
+        for p,d in rows[s]:put('P-SFloor01-Dif',(*map(float,p),z+2.),d);put('P-SStairs01-Dif',(*map(float,p),z+16.),d);put('P-Balcony01-Dif',(*map(float,p),z+2.),d)
+    for a,b in frames:put('P-SFrameStack01',(a+64.,b-64.,z-27.),(1,0,0))          # one of its frames stands under this place as a leg
+    return out
+def beside(x,X,y,Y,levels):
+    """places for its frames along the closed sides of a stair tower"""
+    out=[]
+    for z in levels:
+        for p,d in [((x,v),(0,1,0)) for v in(64.,192.)]+[((X,v),(0,-1,0)) for v in(64.,192.)]+[((v,Y),(1,0,0)) for v in(-64.,64.)]:q=port('',(*p,z),d);q['name']='P-SFrame01-Dif';out.append(q)
+    return out
+def scaffold(p):
+    """call last: places are those of the finished part"""
+    p.ports=list(p.ports)+dict(station=lambda:edges(80,336,0,512,0,'XyY',frames=((144,64),(272,64),(144,448),(272,448))),platform=lambda:edges(-256,256,0,256,0,frames=((-192,64),(192,64),(-192,192),(192,192))),
+        stair_landing=lambda:edges(-128,128,0,128,0,'xXY'),stairs_u=lambda:edges(-128,128,0,256,256,'y')+beside(-139.,139.,0,321.,(66.,194.)),stairs_ground=lambda:beside(-145.,145.,0,326.,(-62.,))).get(p.name,list)();return p
 # In the kit every part starts at the joint it is attached by and stretches away from the player: point that becomes the origin, turn
 FRAME=dict(platform=((80,256,0),90),platform_stairs=((80,256,0),90),stairs_ground=((128,0,0),0),stairs_u=((128,0,0),0),stair_landing=((128,0,0),180),deck_rail=((128,0,0),180),deck_stairs=((0,0,0),0))
 def reframe(p):
     o,h=FRAME.get(p.name,((0,0,0),0));c,s={0:(1,0),90:(0,1),180:(-1,0)}[h];M=np.array([[c,-s,0],[s,c,0],[0,0,1.]]);f=lambda v:(np.asarray(v,float)-o)@M.T
     p.axis=M@[1.,0,0];p.faces=[[f(q) for q in m] for m in p.faces];p.hit=[f(q) for q in p.hit];p.walk=[f(q).tolist() for q in p.walk]
     p.ports=[port(q['name'][8:],[round(float(v),4) for v in f(q['pos'])],[int(round(v)) for v in M@q['direction']])|{} for q in p.ports];return p
-def mesh(faces,axis=np.array([1.,0,0])):
+def mesh(faces,axis=np.array([1.,0,0]),wood=False):
     data=[];tri=[];points=[]
-    for f in faces:
+    for i_,f in enumerate(faces):
         n=unit(np.cross(f[1]-f[0],f[2]-f[0]))
         t=unit(f[1]-f[0]);b=np.cross(n,t)
         if abs(n[2])>.999:t=axis;b=np.cross(n,t)
+        size,off=128,(0,0)
+        if wood:          # the grain runs along each board, and every board starts at its own place in the picture
+            e=max((f[(j+1)%len(f)]-f[j] for j in range(len(f))),key=np.linalg.norm);t=unit(e);t=t*(1 if t.sum()>0 else -1);b=np.cross(n,t);size=300;off=np.random.default_rng(i_//6).uniform(0,1,2)
         start=len(data)
         for v in f:
-            data.append(S('<4e2e',*v,b[0],v@t/128,v@b/128)+packvec(np.r_[n,b[1],t,b[2]]).tobytes())
+            data.append(S('<4e2e',*v,t[0],v@t/size+off[0],v@b/size+off[1])+packvec(np.r_[n,t[1],b,t[2]]).tobytes())          # as in the game's own models: the first axis of the picture in the split slot
             points.append(v)
         tri.extend((start,start+i,start+i+1) for i in range(1,len(f)-1))
     return np.array(points),tri,b''.join(data)+np.array(tri,'<u2').tobytes()
@@ -233,7 +280,7 @@ def shapes(p,n,add,put,string,kids,verts):
     count=0
     for m,faces in enumerate(p.faces):
         if not faces:continue
-        v,tri,buf=mesh(faces,getattr(p,'axis',np.array([1.,0,0])));verts.append(v);count+=len(tri)
+        v,tri,buf=mesh(faces,getattr(p,'axis',np.array([1.,0,0])),m==PLANK);verts.append(v);count+=len(tri)
         c=(v.min(0)+v.max(0))/2;rad=np.linalg.norm(v-c,axis=1).max()
         src=K.unpack(n.b[8])
         k=add('BSTriShape',b'');kids.append(k)

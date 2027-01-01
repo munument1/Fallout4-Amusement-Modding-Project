@@ -12,7 +12,8 @@ def band(r,R,z,Z,n,c=1.5):
     """a flat hoop about the tower: inner radius, outer radius"""
     p=[(r+c,z),(R-c,z),(R,z+c),(R,Z-c),(R-c,Z),(r+c,Z),(r,Z-c),(r,z+c)];v=[(a*math.cos(q),a*math.sin(q),h) for q in np.arange(n)*math.tau/n for a,h in p];return v,[(i*8+j,i*8+(j+1)%8,((i+1)%n)*8+(j+1)%8,((i+1)%n)*8+j) for i in range(n) for j in range(8)]
 def bulb(M,p,o,hi,r=1.):
-    M.add(*turned([(5*r,-1),(5*r,3),(3.6*r,4)],p,o,12 if hi else 6),'rust');M.add(*turned([(2.6*r,3.6),(4.*r,5.4),(4.5*r,8),(3.6*r,10.6),(1.4*r,12)],p,o,14 if hi else 7),'bulb')
+    if hi:M.add(*turned([(5*r,-1),(5*r,3),(3.6*r,4)],p,o,12),'rust');M.add(*turned([(2.6*r,3.6),(4.*r,5.4),(4.5*r,8),(3.6*r,10.6),(1.4*r,12)],p,o,14),'bulb')
+    else:M.add(*turned([(4.8*r,-1),(4.2*r,4)],p,o,5),'rust');M.add(*turned([(2.8*r,3.6),(4.6*r,7.4),(2.4*r,11.6)],p,o,6),'bulb')          # what the game gets
 def section(M,hi,z,top=True):
     """one 256 high length of the tower"""
     Z=z+SEC;D=[(1,0),(-1,0),(0,1),(0,-1)]

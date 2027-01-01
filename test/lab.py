@@ -43,15 +43,24 @@ def prep():
     deploy()
 
 def evidence_root():return ROOT
-def staged_archive():return ROOT/"build"/(MOD+".zip") if MOD=="P1NCoasterTrial" else ROOT/"build/kit"/(MOD+".zip")
+KIT=ROOT/"build/kit"/(MOD+".zip")
+def staged_archive():
+    w=LAB/"release.txt"                       # the players' archive instead of loose files: python test/lab.py deploy <zip>
+    if w.is_file():return P(w.read_text("utf8"))
+    return ROOT/"build"/(MOD+".zip") if MOD=="P1NCoasterTrial" else ROOT/"build/kit"/(MOD+".zip")
 def names():
     with zipfile.ZipFile(staged_archive()) as q:return q.namelist()
 FILES=names() if staged_archive().is_file() else []
-def deploy():
+def deploy(release=None):
+    global FILES
+    gone=set(FILES);w=LAB/"release.txt";w.write_text(str(P(release).resolve()),"utf8") if release else w.unlink(missing_ok=True);FILES=names()
     assert (LAB/"project.txt").read_text("utf8")==str(ROOT)
     assert (GAME/"Fallout4.exe").exists() and not ours() and not (LAB/"active").exists()
     for old in (GAME/"Data").glob("P1NCoaster*.esp"):
         if old.name!=MOD+".esp":old.rename(LAB/(old.name+".off"))      # only one of our test plugins at a time
+    for n in gone-set(FILES):
+        f=GAME/"Data"/n
+        if f.is_file() and f.stat().st_nlink==1:f.unlink()
     z=staged_archive()
     with zipfile.ZipFile(z) as q:
         assert q.testzip() is None and set(q.namelist())==set(FILES)
@@ -114,8 +123,8 @@ def prepare_settings(w,h,profile='solo'):
         raise
     t=(SAFE/PREFS.name).read_bytes().decode("latin1")
     for k, v in {"iSize W": w, "iSize H": h, "bBorderless": 0, "bFull Screen": 0, "bSaveOnPause": 0, "bSaveOnTravel": 0, "bSaveOnWait": 0, "bSaveOnRest": 0, "bGamepadEnable": 0, "fShadowDistance": "9000.0000", "fDirShadowDistance": "9000.0000", "bDoDepthOfField": 0, "bMBEnable": 0}.items(): t, n = re.subn(rf"(?im)^{re.escape(k)}=[^\r\n]*", f"{k}={v}", t); assert n == 1, k
-    PREFS.write_bytes(t.encode("latin1")); esps = [MOD+".esp"]+extras(profile); APP.mkdir(exist_ok=True); PLUG.write_bytes(("".join("*"+n+"\r\n" for n in esps)).encode())
-    CUSTOM.write_bytes(("[General]\r\nsLocalSavePath=P1NCoasterLabSaves\\\r\nbAlwaysActive=1\r\nsIntroSequence=\r\nbUseCombinedObjects=0\r\n[Archive]\r\nbInvalidateOlderFiles=1\r\nsResourceDataDirsFinal=\r\n[Interface]\r\nbShowTutorials=0\r\n[Audio]\r\nbEnableAudio=0\r\n[Display]\r\nbUsePreCulledObjects=0\r\n[Controls]\r\nbBackgroundMouse=1\r\n[Papyrus]\r\nbEnableLogging=1\r\nbEnableTrace=1\r\nbLoadDebugInformation=1\r\n[MAIN]\r\nbSaveOnPause=0\r\nbSaveOnTravel=0\r\nbSaveOnWait=0\r\nbSaveOnRest=0\r\n").encode()); print("프로필", esps)
+    t=re.sub(r"(?im)^fAudioMasterVolume=[^\r\n]*","fAudioMasterVolume="+(LOUD or "1.0000"),t);PREFS.write_bytes(t.encode("latin1")); esps = [MOD+".esp"]+extras(profile); APP.mkdir(exist_ok=True); PLUG.write_bytes(("".join("*"+n+"\r\n" for n in esps)).encode())
+    CUSTOM.write_bytes(("[General]\r\nsLocalSavePath=P1NCoasterLabSaves\\\r\nbAlwaysActive=1\r\nsIntroSequence=\r\nbUseCombinedObjects=0\r\n[Archive]\r\nbInvalidateOlderFiles=1\r\nsResourceDataDirsFinal=\r\n[Interface]\r\nbShowTutorials=0\r\n[Audio]\r\nbEnableAudio="+("1" if LOUD else "0")+"\r\n[Display]\r\nbUsePreCulledObjects=0\r\n[Controls]\r\nbBackgroundMouse=1\r\n[Papyrus]\r\nbEnableLogging=1\r\nbEnableTrace=1\r\nbLoadDebugInformation=1\r\n[MAIN]\r\nbSaveOnPause=0\r\nbSaveOnTravel=0\r\nbSaveOnWait=0\r\nbSaveOnRest=0\r\n").encode()); print("프로필", esps)
 
 def reset():
     assert (LAB/"active").exists() and not ft().game_running()
@@ -178,6 +187,7 @@ def extras(profile):
     extra={"solo":[],"hub":["P1NWorkshopMenu.esp"],"smm":["SettlementMenuManager.esp"],"both":["P1NWorkshopMenu.esp","SettlementMenuManager.esp"]}[profile]
     for n in extra: assert (GAME/"Data"/n).is_file(),n
     return extra
+LOUD=os.environ.get("COASTER_SOUND","")          # e.g. 0.08: sound on, but hardly to be heard in the room; the recorder keeps full detail
 def run(fn,profile='solo',size=(1440,810)):
     assert (LAB/"project.txt").read_text("utf8")==str(ROOT)
     assert not (LAB/"active").exists()
@@ -189,10 +199,16 @@ def run(fn,profile='solo',size=(1440,810)):
         assert ft().process_running("steam.exe") and not ft().game_running()
         assert list(INI.glob("*LabSaves"))==[SAVES]
         h=ft().launch("ae",hidden=True)
+        if LOUD:
+            import psutil,subprocess
+            pid=[p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower()=="fallout4.exe"];assert len(pid)==1
+            subprocess.Popen([str(ROOT/'build/listen/listen.exe'),str(pid[0]),"3000",str(ROOT/'build/listen/last.wav')],stdout=open(ROOT/'build/listen/last.txt','w'))
         x=Live(h)
         print("opened",x.call("harness.status").get("state"),flush=True)
         qadir=ROOT/'qa';qadir.mkdir(exist_ok=True)
-        (qadir/'load.txt').write_bytes(PLUG.read_bytes())
+        for _ in range(20):          # the game rewrites its list while it starts
+            try:(qadir/'load.txt').write_bytes(PLUG.read_bytes());break
+            except (FileNotFoundError,PermissionError):time.sleep(.5)
         fn(x)
     finally:
         if (LAB/"active").exists() and ours():
@@ -222,4 +238,5 @@ def status():
     print(dict(installed=GAME.is_dir(),ours=ours(),idle=idle(),active=(LAB/"active").exists(),
         steam=ft().process_running("steam.exe"),other=[p.name for p in INI.glob("*LabSaves")]))
 if __name__=="__main__":
+    if sys.argv[1]=="deploy" and len(sys.argv)>2:deploy(sys.argv[2]);sys.exit()
     for task in sys.argv[1:]:dict(prep=prep,deploy=deploy,stop=stop,reset=reset,status=status)[task]()

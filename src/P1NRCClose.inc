@@ -518,6 +518,15 @@ Function TakeBack()
     busy = true
     closed = false
     Clean()
+    int j = 0
+    while j < addedCount
+        P1NRCRail r = added[j] as P1NRCRail
+        int k = piece.Find(added[j])
+        if !r || r.Track != self || k < 0 || !used[k]
+            added[j] = None
+        endif
+        j += 1
+    endwhile
     Offer(true)
     int i = 0
     while i < addedCount

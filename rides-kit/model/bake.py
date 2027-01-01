@@ -7,7 +7,8 @@ import numpy as np
 import clay as Q,head as H,ship as S,ship_frame as F,build_high as B
 arg=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv and __name__=='__main__' else [];SIZE=int(arg[0]) if arg else 1024;WANT=arg[1:] or ['boat','dragon','frame']
 #        picture, GU per repeat, turn of the grain, roughness, bump
-KIND=dict(wood=('wood',150,0,.82,.9),woody=('wood',150,90,.82,.9),red=('red',190,0,.52,.5),cream=('cream',170,0,.55,.45),rust=('rust',120,0,.74,.8),carved=('carved',150,90,.66,.7),rubber=(None,(.055,.052,.05),0,.86,0),bulb=(None,(.80,.70,.48),0,.25,0),eye=(None,(.58,.46,.22),0,.35,0),mouth=('carved',110,0,.6,.5),woodcream=('cream',120,90,.62,.4),woodred=('carved',150,90,.62,.7),concrete=('concrete',300,0,.9,.8),concretes=('concrete',200,0,.9,.6),panel=('concrete',300,0,.9,.8),leather=('leather',95,0,.60,.6),rustred=('rust',120,0,.74,.8),cloth=('red',130,0,.93,.55),gold=(None,(.36,.235,.085),0,.44,0),gilded=('cream',120,0,.6,.45),horse=('cream',150,0,.55,.45),mane=('carved',110,0,.62,.6),woodturn=('wood',150,0,.82,.9))
+SOFT=dict(d=14.,lo=.02,hi=.42)          # reach of the dirt in the hollows, and the shades between which it fades
+KIND=dict(wood=('wood',150,0,.82,.9),woody=('wood',150,90,.82,.9),red=('red',190,0,.52,.5),cream=('cream',170,0,.55,.45),mustard=('cream',170,0,.55,.45),black=('rust',120,0,.74,.8),rust=('rust',120,0,.74,.8),carved=('carved',150,90,.66,.7),rubber=(None,(.055,.052,.05),0,.86,0),bulb=(None,(.80,.70,.48),0,.25,0),eye=(None,(.58,.46,.22),0,.35,0),mouth=('carved',110,0,.6,.5),woodcream=('cream',120,90,.62,.4),woodred=('carved',150,90,.62,.7),concrete=('concrete',300,0,.9,.8),concretes=('concrete',200,0,.9,.6),panel=('concrete',300,0,.9,.8),leather=('leather',95,0,.60,.6),rustred=('rust',120,0,.74,.8),cloth=('red',130,0,.93,.55),gold=(None,(.36,.235,.085),0,.44,0),gilded=('cream',120,0,.6,.45),horse=('cream',150,0,.55,.45),mane=('carved',110,0,.62,.6),woodturn=('wood',150,0,.82,.9))
 def surface(n):
     """the picture projected from three sides, paint worn off along the edges, dirt in the hollows"""
     m=bpy.data.materials.get('hi_'+n)
@@ -44,7 +45,7 @@ def surface(n):
             q=N.new('ShaderNodeTexNoise');q.inputs['Scale'].default_value=scale;q.inputs['Detail'].default_value=detail;p=N.new('ShaderNodeMapping');p.inputs['Location'].default_value=(off,)*3;L.new(co.outputs['Object'],p.inputs[0]);L.new(p.outputs[0],q.inputs[0]);return q.outputs[0]
         x=N.new('ShaderNodeSeparateXYZ');L.new(co.outputs['Object'],x.inputs[0]);g=N.new('ShaderNodeNewGeometry');h=N.new('ShaderNodeSeparateXYZ');L.new(g.outputs['Normal'],h.inputs[0]);up=N.new('ShaderNodeMath');up.operation='ABSOLUTE';L.new(h.outputs[2],up.inputs[0])
         paint=mix(image('red',190).outputs[0],image('cream',170).outputs[0],ramp(rough_noise(.011,3,40),.50,.515));m1=ramp(rough_noise(.030,8,90),.405,.425);m2=times(ramp(up.outputs[0],.5,.3),ramp(x.outputs[1],-238.5,-236.5));m3=ramp(x.outputs[2],-6,16);col=mix(col,paint,times(times(m1,m2),m3))
-    ao=N.new('ShaderNodeAmbientOcclusion');ao.samples=6;ao.inputs['Distance'].default_value=14;grime=N.new('ShaderNodeRGB');grime.outputs[0].default_value=(.075,.052,.036,1);col=mix(grime.outputs[0],col,ramp(ao.outputs['AO'],.02,.42))
+    ao=N.new('ShaderNodeAmbientOcclusion');ao.samples=6;ao.inputs['Distance'].default_value=SOFT['d'];grime=N.new('ShaderNodeRGB');grime.outputs[0].default_value=(.075,.052,.036,1);col=mix(grime.outputs[0],col,ramp(ao.outputs['AO'],SOFT['lo'],SOFT['hi']))
     L.new(col,b.inputs['Base Color']);return m
 def objects(name,M,keep):
     """a Blender object from the wanted sides of a Mesh"""
@@ -79,6 +80,9 @@ def make(sheet,hi):
     if sheet=='dragon':return dragon(hi)
     if sheet[:4]=='drop':import drop;return join(n,drop.objects(sheet,hi))
     if sheet[:4]=='ferr':import ferris;return join(n,ferris.objects(sheet,hi))
+    if sheet[:3]=='cw_':import coasterwheel;return join(n,coasterwheel.objects(sheet,hi))
+    if sheet=='booth':import booth;return join(n,booth.objects(sheet,hi))
+    if sheet[:4]=='mono':import mono;return join(n,mono.objects(sheet,hi))
     if sheet[:4]=='caro':import carousel;return join(n,carousel.objects(sheet,hi))
     return objects(n,(B.boat if sheet=='boat' else B.frame)(hi),(0,1,2))
 def mend(path,kind):
@@ -91,6 +95,7 @@ def mend(path,kind):
     if kind=='NORMAL':v=f*2-1;v/=np.maximum(np.linalg.norm(v,axis=2,keepdims=True),1e-6);f=v*.5+.5
     a[...,:3]=f;a[...,3]=1;im.pixels.foreach_set(a.ravel());im.filepath_raw=path;im.file_format='PNG';im.save();bpy.data.images.remove(im)
 def bake(sheet):
+    if sheet in('caro_horse','ferris_car','drop_car'):SOFT.update(d=6.,lo=-.45,hi=.35)          # parts that touch each other: no black rims
     t0=time.time();lo=make(sheet,False);hi=make(sheet,True);bpy.ops.object.select_all(action='DESELECT');lo.select_set(True);bpy.context.view_layer.objects.active=lo
     m=lo.modifiers.new('t','TRIANGULATE');m.keep_custom_normals=True;bpy.ops.object.modifier_apply(modifier='t')
     bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=math.radians(62),island_margin=.0016,area_weight=.2,correct_aspect=True,scale_to_bounds=False)

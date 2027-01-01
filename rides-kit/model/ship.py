@@ -34,6 +34,7 @@ def sweep(path,prof,up=(0,1,0),scale=None,caps=True,closed=False):
     return v,f
 def ring(r,n,sq=1.):return [(r*math.cos(q),r*sq*math.sin(q)) for q in np.arange(n)*math.tau/n]
 def bar(w,h,c=1.5):x,y=w/2,h/2;return [(-x+c,-y),(x-c,-y),(x,-y+c),(x,y-c),(x-c,y),(-x+c,y),(-x,y-c),(-x,-y+c)]
+def square(w,h,hi):return bar(w,h,.8) if hi else [(-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)]
 def pipe(path,r,n=10,bend=5):return sweep(smooth(path,bend) if len(path)>2 else path,ring(r,n),up=(.13,.21,.97))
 def turned(prof,o,ax,n=20):
     """prof: (radius, height) from bottom to top, spun about ax at o"""
@@ -89,7 +90,7 @@ def hull(M,hi):
         if not hi:break
         p,n=skinpoint(x,.89),normal(x,.89);M.both(*turned([(5.6,5.6),(5.6,7.6),(3.4,7.6),(2.9,6.4)],p,n,16 if hi else 8),'rust')
         if hi:M.both(*rivet(skinpoint(x+14,.89)+normal(x+14,.89)*6,normal(x+14,.89)),'rust')
-    for x in np.linspace(-255,255,11):p=skinpoint(x,1);M.both(*turned([(4.6,5),(4.6,8),(3.2,9)] if hi else [(4.6,5),(3.8,8.6)],p,(0,0,1),12 if hi else 6),'rust');M.both(*turned([(2.6,8.6),(4.,10.2),(4.5,12.8),(3.6,15.4),(1.4,16.8)],p,(0,0,1),14 if hi else 8),'bulb')
+    for x in np.linspace(-255,255,11):p=skinpoint(x,1);M.both(*turned([(4.6,5),(4.6,8),(3.2,9)] if hi else [(4.6,5),(3.8,8.6)],p,(0,0,1),12 if hi else 5),'rust');M.both(*turned([(2.6,8.6),(4.,10.2),(4.5,12.8),(3.6,15.4),(1.4,16.8)] if hi else [(2.8,8.6),(4.6,12.4),(2.2,16.6)],p,(0,0,1),14 if hi else 6),'bulb')
 def post(M,hi):
     """keel, stem and the scroll at the stern: one long timber"""
     xs=stations(41 if hi else 23);P=[(x,0,keel(x)-3) for x in xs];q=np.array(P[-1]);c=np.array([HL-7,0,sheer(HL)+74.]);tail=[(HL+4,0,sheer(HL)-30),(HL+15,0,sheer(HL)+6),(HL+22,0,sheer(HL)+40)];a0=math.atan2(tail[-1][2]-c[2],tail[-1][0]-c[0]);r0=math.hypot(tail[-1][0]-c[0],tail[-1][2]-c[2])
@@ -113,26 +114,26 @@ def shields(M,hi):
                 d=u if q else w;M.both(*sweep([o+d*(-R0+3)+a*4,o+d*(-R0*.5)+a*6.6,o+a*7.4,o+d*(R0*.5)+a*6.6,o+d*(R0-3)+a*4],bar(2.2,1.2,.3),up=u+w+.01*a),'rust')
 FLOOR=212.
 def wide(x,z):return on_hull(x/K,z/K)[0][1]*K
-def benches(M,hi):
+def benches(M,hi,rows=(-392,-314,-236,-158,-80,80,158,236,314,392)):
     """floor boards and ten rows, five each way, in full-size units"""
     fz=FLOOR;top=lambda x:sheer(x/K)*K
     for k in range(-17,17):
         x,X=k*26+.4,k*26+25.6;w=min(wide(x,fz),wide(X,fz))-9
         if w>20:M.add(*slab(x,X,-w,w,fz-5,fz,.8),'woody')
-    for x0 in(-392,-314,-236,-158,-80,80,158,236,314,392):
+    for x0 in rows:
         s=-1 if x0<0 else 1;wall=lambda x,z:wide(x,min(z,top(x)-4))-11;S=lambda a:x0+s*a      # each half looks at the other; a grows away from the middle
         w=min(wall(S(-20),fz+38),wall(S(20),fz+38))
         for i in range(4):M.add(*slab(*sorted((S(-22+i*10.4),S(-12.4+i*10.4))),-w,w,fz+34,fz+39,1.),'woody')
         for i in range(6):       # slatted back, leaning away
-            a=22+i*3.1;z=fz+42+i*10.;b=min(w+3,wall(S(a+2),z+9));M.add(*sweep([(S(a),-b,z+4.6),(S(a),b,z+4.6)],bar(9.4,3.6,.8),up=(s*.30,0,.954)),'woody')
+            a=22+i*3.1;z=fz+42+i*10.;b=min(w+3,wall(S(a+2),z+9));M.add(*sweep([(S(a),-b,z+4.6),(S(a),b,z+4.6)],square(9.4,3.6,hi),up=(s*.30,0,.954)),'woody')
         for y in(-w+3,-w*.5,0,w*.5,w-3):
-            M.add(*sweep([(S(-18),y,fz),(S(-18),y,fz+34)],bar(5,5,.8),up=(1,0,0)),'rust');M.add(*sweep(smooth([(S(24),y,fz),(S(23),y,fz+30),(S(28),y,fz+60),(S(41),y,fz+103)],4 if hi else 1),bar(5,5,.8),up=(0,1,0)),'rust')
+            M.add(*sweep([(S(-18),y,fz),(S(-18),y,fz+34)],square(5,5,hi),up=(1,0,0)),'rust');M.add(*sweep(smooth([(S(24),y,fz),(S(23),y,fz+30),(S(28),y,fz+60),(S(41),y,fz+103)],4 if hi else 1),square(5,5,hi),up=(0,1,0)),'rust')
         b=min(w+2,wall(S(42),fz+101));M.add(*pipe([(S(41),-b,fz+104),(S(41),b,fz+104)],4.2,12 if hi else 6),'red')
         for q in(1,-1):       # curved end boards
             y=q*(w-1);out=[(-26,34),(-27,52),(-20,60),(-4,60),(8,66),(17,82),(27,104),(36,110),(44,106),(42,92),(35,66),(27,34)];pts=smooth(out+out[:1],4 if hi else 1)[:-1];m=len(pts);v=[(S(a),y+d,fz+z) for d in(-2.2,2.2) for a,z in pts];f=[tuple(range(m)),tuple(range(m,2*m))[::-1]]+[(i,m+i,m+(i+1)%m,(i+1)%m) for i in range(m)]
             M.add(v,f,'red')
         for y0,y1 in((-w+8,-6),(6,w-8)):        # a lap bar for each side of the aisle post
-            h=fz+66;M.add(*pipe([(S(6),y0,fz+47),(S(-4),y0,h-4),(S(-12),y0+5,h),(S(-14),y0+18,h),(S(-14),y1-18,h),(S(-12),y1-5,h),(S(-4),y1,h-4),(S(6),y1,fz+47)],2.9,12 if hi else 6,5 if hi else 2),'rust')
+            h=fz+66;M.add(*pipe([(S(6),y0,fz+47),(S(-4),y0,h-4),(S(-12),y0+5,h),(S(-14),y0+18,h),(S(-14),y1-18,h),(S(-12),y1-5,h),(S(-4),y1,h-4),(S(6),y1,fz+47)],2.9,12 if hi else 5,5 if hi else 1),'rust')
 def arms(M,hi):
     n=24 if hi else 12
     for s in(1,-1):

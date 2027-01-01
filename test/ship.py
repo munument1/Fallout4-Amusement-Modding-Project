@@ -1,6 +1,6 @@
 """Never switch collision off (tcl) here: it also stops every animated model.
 One of our rides in the game: look at it, let it run, ride it, see it at night.
-python test/ship.py <ship|drop|ferris|carousel> [out] [ride] [night]   -> build/<ride>_out.jpg, build/<ride>_ride.jpg"""
+python test/ship.py <ship|drop|ferris|carousel|big> [out] [ride] [night]   -> build/<ride>_out.jpg, build/<ride>_ride.jpg"""
 import sys,json,math,time,re
 sys.dont_write_bytecode=True
 from pathlib import Path
@@ -8,7 +8,7 @@ R=Path(__file__).resolve().parents[1];sys.path[:0]=[str(R/'test'),str(R/'src')]
 import lab as L,coaster_kit as B,workshop as W,site_
 from PIL import Image,ImageDraw
 #          animation, middle of the ride, distance, where the player stands
-RIDE=dict(ship=('ride_ship',560,2000,(20,420,60,180)),drop=('ride_drop_base',560,1900,(0,-420,60,0)),ferris=('ride_ferris',440,1500,(0,-480,60,0)),carousel=('ride_carousel',240,1400,(0,-640,60,0)))
+RIDE=dict(ship=('ride_ship',560,2000,(20,420,60,180)),drop=('ride_drop_base',560,1900,(0,-420,60,0)),ferris=('ride_ferris',440,1500,(0,-480,60,0)),carousel=('ride_carousel',300,1900,(0,-760,60,0)),big=('ride_big_ferris',1700,5200,(-900,0,60,90)),wheel=('ride_coaster_wheel',1400,4300,(0,-640,60,0)))
 name=sys.argv[1];key,MID,DIST,STAND=RIDE[name];todo=sys.argv[2:] or ['out','night','ride'];SEC=json.loads((R/f'build/rides/{key}.json').read_text())['seconds'];N=4;secs=SEC[N] if isinstance(SEC,list) else SEC;GO=f'Go{N}' if isinstance(SEC,list) else 'Go'
 def run(x):
     s=W.Shop(x,name);s.boot();C=W.C;out=[];K=list(B.RIDES)
@@ -27,7 +27,9 @@ def run(x):
     if 'night' in todo:
         s.c('set gamehour to 21.5');s.wait(150);eye(-120,DIST,MID+140);snap('night');eye(-105,DIST*.4,230,240);snap('night near');s.c('set gamehour to 12');s.wait(60)
     if 'ride' in todo:
-        s.call('camera.set',mode='first');s.move('player',list(STAND[:3]),STAND[3]);s.wait(60);snap('before');s.c(f'{m}.activate player');t=time.time()
+        s.call('camera.set',mode='first');s.move('player',list(STAND[:3]),STAND[3]);s.wait(60);snap('before');s.c(f'{m}.activate player')
+        if name=='wheel':time.sleep(1.5);s.note('menu',s.menus());s.call('hud.set',visible=True);snap('menu');s.call('hud.set',visible=False);[s.key(k,d=.4) for k in(['Down','Enter'] if 'roll' in todo else ['Enter'])]
+        t=time.time()
         while time.time()-t<secs+5:snap('ride %05.1fs'%(time.time()-t));time.sleep(max(.05,secs/60))
         s.wait(60);snap('after');s.wait(10);a=s.pos('14')['position'];s.call('input.button',key='W',holdMs=600);s.wait(20);b=s.pos('14')['position'];s.note('walked',round(math.dist(a[:2],b[:2])))
     rd=[n for n in out if n[:4]=='ride' or n in('before','after')];ot=[n for n in out if n not in rd]

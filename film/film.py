@@ -15,7 +15,7 @@ class Reel:
     def done(r,**k):(r.d/'times.json').write_text(json.dumps(dict(t=r.t,**k)),'utf8');print(r.d.name,len(r.t),'pictures','%.1f s'%(r.t[-1]-r.t[0]),flush=True)
 def clear(s):s.open();s.c('scrapall');time.sleep(6);s.shut();s.wait(60)
 def find(s,low,want):
-    for i in range(s.mark(),low,-1):
+    for i in range(s.mark()+6,low-60,-1):
         g=s.pos(i)
         if g and int(g['baseId'],16)-s.base==want:return f'{i:08x}'
 def lay(s,key,up=None):
@@ -38,7 +38,7 @@ def sets(s,keys):
             if s.pos(i):s.c(f'{i:x}.disable');s.c(f'{i:x}.markfordelete')
 def ride(s,key,chase=False,since=0.,until=999.):
     clear(s);s.call('hud.set',visible=False);low,up,cart,st=lay(s,key);s.c('tcl');s.move('player',[170.,256.,up+B.BASE-60],270);s.wait(40)
-    s.c(f'{st}.activate player');time.sleep(1.);s.c('fov 85 85');s.key('Enter',d=.1);t=time.time()
+    s.c(f'{st}.cf "P1NRCStation.BoardBy" 14');s.c('fov 85 85');s.key('Enter',d=.1);t=time.time()
     while not s.c('player.getsitting').split('>>')[-1].strip().startswith('3') and time.time()-t<9:time.sleep(.05)
     home=s.pos(cart)['position'];sec=F.load()[key]['sec'];track=[];look=None;chase and s.x.cam([home[0]+500,home[1]-500,home[2]+230],home,0)
     if since:time.sleep(since)
@@ -56,12 +56,12 @@ def connect(s):
     rest=N.close(end,(0.,0.,0.,0),N.dots(names,(0.,0.,0.,0))[1:-1]);ids=[s.put(n,[px,py,pz+up],45*h) for n,(px,py,pz,h) in laid];s.wait(90);s.c('tcl')
     n,(px,py,pz,h)=laid[-1];m=K.frame(n,.5)[0];q=W.right(45.*h)(m);c=[px+q[0],py+q[1],pz+up+q[2]];a=math.radians(45.*h+90)
     s.call('camera.set',mode='first');s.call('hud.set',visible=True);s.move('player',[c[0]+170*math.sin(a),c[1]+170*math.cos(a),c[2]-70],(45.*h-90)%360);s.c('player.setangle x %.1f'%math.degrees(math.atan2(50.,170.)));s.wait(70)
-    r=Reel(s.x,'connect-prompt')
+    s.c('sgtm .15');r=Reel(s.x,'connect-prompt',.15)
     while r.t==[] or r.t[-1]<3.4:r.snap()
     s.call('input.button',key='E',holdMs=70)
     while r.t[-1]<5.:r.snap()
-    r.done();s.call('hud.set',visible=False);P=np.array([v[1][:3] for v in laid+rest['rails']]);lo,hi=P.min(0),P.max(0);o=[W.C[0]+(lo[0]+hi[0])/2,W.C[1]+(lo[1]+hi[1])/2,W.C[2]+up+120];d=1.02*max(hi[0]-lo[0],hi[1]-lo[1])
-    o=[o[0]-.10*d,o[1]-.13*d,o[2]-60];s.x.cam([o[0]-.62*d,o[1]-.77*d,o[2]+.72*d],o,0);r=Reel(s.x,'connect-build');cart=None
+    s.c('sgtm 1');r.done();s.call('hud.set',visible=False);P=np.array([v[1][:3] for v in laid+rest['rails']]);lo,hi=P.min(0),P.max(0);o=[W.C[0]+(lo[0]+hi[0])/2,W.C[1]+(lo[1]+hi[1])/2,W.C[2]+up+120];d=1.02*max(hi[0]-lo[0],hi[1]-lo[1])
+    o=[o[0]-.10*d,o[1]-.13*d,o[2]-60];s.x.cam([o[0]-.44*d,o[1]-.56*d,o[2]+.34*d],o,0);r=Reel(s.x,'connect-build');cart=None
     while (r.t==[] or r.t[-1]<45) and not(cart and r.t[-1]>cart+3):
         r.snap()
         if len(r.t)%12==0 and not cart and r.t[-1]>7 and find(s,s.top-40,0x8c0):cart=r.t[-1]

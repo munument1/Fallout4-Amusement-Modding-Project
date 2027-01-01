@@ -35,7 +35,9 @@ def wolves(r):    # single-rail racer: steep first drop, quick changes of direct
     for _ in range(r.choice([2,3])):b=r.random()<.5;out+=r.choice([side(b,2)+side(not b,2),side(b,3)+side(not b,1),['up128']+side(b,2)+['down128'],side(b,4),side(b,1)+side(not b,1)])
     return out
 def dragon(r):    # dive coaster: tall lift, turn, a full stop at the edge, straight down, a loop; second hill and second vertical drop
-    a=r.random()<.5;return ['station']+side(a,2)+lift(7)+side(a,r.choice([2,4]))+['hold']+dive(1)+['loop']+up(4)+side(a if r.random()<.5 else not a,r.choice([2,4]))+['half']+dive(0)+side(r.random()<.5,r.choice([4,5,6,7]))+r.choice([[],up(0)+down(0)])
+    a=r.random()<.5;return ['station']+side(a,2)+lift(7)+side(a,r.choice([2,4]))+['hold','launchdive','dive','diveend']+['loop']+up(4)+side(a if r.random()<.5 else not a,r.choice([2,4]))+['half']+dive(0)+side(r.random()<.5,r.choice([4,5,6,7]))+r.choice([[],up(0)+down(0)])
+def launch(r):    # launched coaster: no lift, three motors in a row, a tall hill, straight down, a loop, a second launch
+    a=r.random()<.5;return ['station','boost','boost']+r.choice([[],['boost']])+up(4)+[r.choice(['up32','up64'])]+side(a,r.choice([2,4]))+dive(0)+['loop']+r.choice([[],['half']])+side(r.random()<.5,4)+['boost']+up(r.choice([0,1]))+down(r.choice([0,1]))+side(r.random()<.5,r.choice([2,4,5]))+r.choice([[],up(0)+down(0)])
 def cyclone(r):   # compact twister: rows of hills joined by half turns
     a=r.random()<.5;t=lambda:r.choice([3,4,4,5]);out=['station']+side(a,r.choice([2,4]))+lift(5)+side(a,4)+down(4)+up(2);b=a
     for k,m in ((2,1),(1,0),(0,0)):b=not b;out+=side(b,t())+down(k)+up(m)
@@ -52,25 +54,28 @@ B=dict(
  wolves=('Twin Wolves','쌍둥이 늑대','Sköll & Hati, Gyeongju World','M',(7000,5600),wolves),
  dragon=('Frost Dragon','서리 드래곤','Draken, Gyeongju World','L',(10500,7000),dragon),
  cyclone=('Commonwealth Twister','커먼웰스 트위스터','Cyclone, Coney Island','L',(8500,6500),cyclone),
- pretzel=('Long Haul','롱 홀','Magnum XL-200, Cedar Point','L',(8600,5500),pretzel))
-WAY=dict(lift=1,brake=2,station=3,hold=4)
+ pretzel=('Long Haul','롱 홀','Magnum XL-200, Cedar Point','L',(8600,5500),pretzel),
+ launch=('Radstorm Launch','방사능 폭풍 발사','Storm Runner, Hersheypark','L',(10500,7000),launch))
+WAY=dict(lift=1,brake=2,station=3,hold=4,boost=5)
+PACE=1.3          # everything runs this much faster than its height allows: true speeds look slow on rails of three quarters size
 def drive(names):
     """The station script's speed rule: top speed, lowest speed off the lift, seconds, legs."""
     v=180.;z=0.;top=0;low=1e9;sec=0;legs=0
     for i,n in enumerate(names+['station']):
-        ln,a=P[n][2],end(n)[0][2];m=1 if (abs(a)<1 and not P[n][3] and n not in('station','loop')) else max(1,round(ln/171)) if (P[n][3] or P[n][4]!=P[n][5] or P[n][6] or n=='loop') else max(1,round(ln/256));w=WAY.get(P[n][7],0);old=0
+        ln,a=P[n][2],end(n)[0][2];m=1 if (abs(a)<1 and not P[n][3] and n not in('station','loop') and P[n][7]!='boost') else max(1,round(ln/171)) if (P[n][3] or P[n][4]!=P[n][5] or P[n][6] or n=='loop') else max(1,round(ln/256));w=WAY.get(P[n][7],0);old=0
         for j in range(1,m+1):
             if i==0 and j==1:continue
             if i==len(names) and j>1:break
             h=frame(n,j/m)[0][2];d=ln/m;e=v*v-2*(686.7*(h-old)+8.2*d+.000022*v*v*d);old=h
             if w==1:e=max(e,90000.)
             elif w==2:e=max(e-680*d,67600.)
+            elif w==5:e=max(e,min(e+2200*d,2250000.))
             elif w==4:e=max(e-1100*d,14400.);sec+=3*(j==m);legs+=j==m
             elif w==3:e=90000. if i==0 else 32400.
             if w not in(3,4) and e<(14000 if i and names[i-1]=='hold' else 22500):return None
             u=math.sqrt(e);sec+=d/((u+v)/2);v=u;top=max(top,u);legs+=1
             if w==0:low=min(low,u)
-    return dict(top=top/70*3.6,low=low/70*3.6,sec=sec,legs=legs)
+    return dict(top=top/70*3.6*PACE,low=low/70*3.6*PACE,sec=sec/PACE,legs=legs)
 def brakes(names,k):
     out=list(names);i=len(out)-1
     while i>0 and k:
@@ -78,7 +83,9 @@ def brakes(names,k):
         i-=1
     return out,k
 def tryone(key,r):
-    _,_,_,size,box,make=B[key];names=make(r);laid,e=N.walk(names)
+    _,_,_,size,box,make=B[key];names=make(r)
+    if key!='launch':names[1:1]=['launchhalf' if size=='S' else 'boost']      # every coaster is thrown out of its station
+    laid,e=N.walk(names)
     if min(q[1][2] for q in laid)<-1 or e[2]<-1 or len(names)>85:return None
     old=N.dots(names,(0.,0.,0.,0));p=np.array(old);s=sorted(np.ptp(p[:,:2],axis=0))
     if s[1]>box[0] or s[0]>box[1] or N.hits(old,[]):return None
@@ -89,10 +96,11 @@ def tryone(key,r):
     every=names+tail;q=np.array(old+N.dots(tail,e));s=sorted(np.ptp(q[:,:2],axis=0))
     if s[1]>box[0] or s[0]>box[1] or q[:,2].min()<-20 or len(every)>118:return None
     if np.hypot(q[:,0],q[:,1]).max()>7200:return None      # rails further off are not loaded, and the station cannot find them
+    if ((q[:,0]>265)&(q[:,0]<730)&(q[:,1]>50)&(q[:,1]<460)&(q[:,2]<430)).any():return None      # the stair tower and room for people on it
     d=drive(every)
     if not d or d['legs']>250:return None
     rails=laid+[(t,w) for t,(_,w) in zip(tail,c['rails'])];turns=sum(1 for t in names if P[t][3])
-    d.update(names=every,rails=rails,box=[float(v) for v in s],high=float(q[:,2].max()),length=sum(P[t][2] for t in every),added=len(tail),joint=c['joint'],score=turns-1.2*len(tail)-(s[0]*s[1])/2e6);return d
+    d.update(names=every,rails=rails,box=[float(v) for v in s],high=float(q[:,2].max()),length=sum(P[t][2] for t in every),added=len(tail),joint=c['joint'],score=turns+.9*d['sec']-1.2*len(tail)-(s[0]*s[1])/8e6);return d
 def search(key,limit):
     r=random.Random(key);t=time.time();best=None;n=k=0
     while time.time()-t<limit:
@@ -103,7 +111,7 @@ def search(key,limit):
     return key,best,n,k
 # posts under the track: the game's own three coaster supports, hanging from the rail into the ground
 POST=[398.,1042.,2370.]
-def posts(rails,ground=-110.):
+def posts(rails,ground=-240.):
     pts=[];spots=[]
     for i,(n,(x,y,z,h)) in enumerate(rails):
         a=h*45. if h<8 else h;s,c=math.sin(math.radians(a)),math.cos(math.radians(a))
@@ -115,7 +123,7 @@ def posts(rails,ground=-110.):
         here=np.array([x,y,z])
         if last is not None:run+=np.linalg.norm(here-last)
         last=here
-        if run-gone<620 or z-ground<90 or tilt<.55 or (40<x<380 and -40<y<552) or (300<x<560 and 150<y<360):continue      # the platform and its steps stand there
+        if run-gone<620 or z-ground<90 or tilt<.55 or (40<x<380 and -40<y<552) or (300<x<700 and 90<y<420):continue      # the platform and its stair tower stand there
         low=pts[(np.hypot(pts[:,0]-x,pts[:,1]-y)<125)&(pts[:,2]<z-120)]
         if len(low):continue
         need=z-ground+120;k=next((j for j,v in enumerate(POST) if v>=need),2);out.append((k,float(x),float(y),float(z)));gone=run

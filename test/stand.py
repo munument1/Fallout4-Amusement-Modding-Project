@@ -7,9 +7,14 @@ import workshop as W
 import numpy as np
 B,K,L,C=W.B,W.K,W.L,W.C
 KIT=B.OUT/'Meshes'/B.NAME
+def dlc(k,L={}):
+    if not L:
+        from ba2 import BA2;A=BA2(str(B.V.DATA/'DLCworkshop02 - Main.ba2'));L['a']=A;L['n']={n.split('\\')[-1].lower()[:-4]:n for n in A.names if 'scaff' in n.lower()}
+    return L['a'].get(L['n'][k])
+SCAFF=dict(dlc05scaffplatform1x1a=0x8d8,dlc05scaffplatform2x2a=0x8ec,dlc05scaffstaira=0x8df,dlc05scaffstairhalfa=0x8f1,dlc05scaffframe2x1x1a=0x8dc,dlc05scaffframe1x1x1a=0x8dd,dlc05scaffrailx1a=0x8e9,dlc05scaffframe2x2x2a=0x8e3)
 def snaps(k):
     """The snap points as they are in the finished model: name, place, direction."""
-    n=B.nif.Nif(((B.RIDEOUT/'Meshes'/B.NAME if k in B.RIDES else KIT)/(k+'.nif')).read_bytes());b=n.b[n.types.index('BSConnectPoint::Parents')];q=8;out=[]
+    n=B.nif.Nif(dlc(k) if k[:5]=='dlc05' else ((B.RIDEOUT/'Meshes'/B.NAME if k in B.RIDES or k in B.MONOS else KIT)/(k+'.nif')).read_bytes());b=n.b[n.types.index('BSConnectPoint::Parents')];q=8;out=[]
     for _ in range(struct.unpack_from('<I',b,4)[0]):
         t=[]
         for _ in(0,1):m=struct.unpack_from('<I',b,q)[0];t.append(b[q+4:q+4+m].decode());q+=4+m
@@ -19,7 +24,7 @@ def turn(p,h):h=math.radians(h);c,s=math.cos(h),math.sin(h);return np.array([p[0
 def places(host,at,yaw,i,want):
     """Every resting place of the wanted piece at one point of the host: (place, heading or None when any heading fits)."""
     n,p,d=snaps(host)[i];p=at+turn(p,yaw);d=turn(d,yaw);out=[]
-    for m,q,e in snaps(want):
+    for m,q,e in snaps(want):      # noqa
         if not(m==n and '-Dif' not in n or m==n+'-Dif' or n==m+'-Dif'):continue
         if abs(d[2])>.9:
             if d[2]*e[2]<-.9:out.append((p,q,None))
@@ -29,10 +34,13 @@ def places(host,at,yaw,i,want):
 def form(k):
     if k in B.RIDES:return B.RIDE+list(B.RIDES).index(k)
     if k in B.PIECE:return B.PIECE[k]
+    if k in B.MONOS:return B.MONO+list(B.MONOS).index(k)
+    if k in B.switches.KIND:return B.WIRES+list(B.switches.KIND).index(k)
     return B.POSTS+int(k[4]) if k[:5] in('post0','post1','post2') else B.HALL+list(B.STAND).index(k)
 class Shop(W.Shop):
     def put(s,k,p,yaw=0):
-        r=s.call('world.place',form=hex(s.base+form(k)))['formId'][2:];s.c(r+'.disable');s.move(r,p,yaw);s.c(r+'.enable');return r
+        base=int(s.call('world.find',spec=f'DLCworkshop02.esm|{SCAFF[k]:#x}')['formId'],16) if k in SCAFF else s.base+form(k)
+        r=s.call('world.place',form=hex(base))['formId'][2:];s.c(r+'.disable');s.move(r,p,yaw);s.c(r+'.enable');return r
 def one(s,first,host,at,yaw,i,want,eye,look):
     """Stand at eye, hold the piece, aim around the joint."""
     s.put(host,at,yaw);s.move('player',eye);s.c('player.setangle x 0');s.wait(60);s.open();low=s.mark();s.seen=[r[0] for r in s.ours(low,low)];r=s.pick(want,first)
@@ -62,9 +70,18 @@ def one(s,first,host,at,yaw,i,want,eye,look):
 # host, its place, heading, point of the host (0 based, without the origin), wanted piece, where the player stands, where to look
 def cases():
     P=lambda k,name,j=0:[i for i,v in enumerate(snaps(k)) if (name!='Drop' or v[0][-4:]=='-Dif') and v[0] in('P-P1NRC-'+name,'P-P1NRC-'+name+'-Dif')][j]
+    R=lambda k,name,at:min((i for i,v in enumerate(snaps(k)) if v[0]==name),key=lambda i:0 if at is None else math.hypot(snaps(k)[i][1][0]-at[0],snaps(k)[i][1][1]-at[1]))
     return dict(
      steps=('station',(-336,300,110),0,P('station','Deck'),'deck_stairs',(330,556,0),(0,556,112)),
      wide=('station',(-336,300,110),0,P('station','Deck'),'platform',(330,556,0),(0,556,112)),
+     mside=('mono_station',(-336,300,76),0,P('mono_station','Deck'),'deck_stairs',(330,556,0),(0,556,112)),
+     mend=('mono_station',(-208,812,76),0,P('mono_station','Deck',2),'deck_stairs',(0,500,0),(0,812,112)),
+     mlift=('mono_station',(-336,300,222),0,P('mono_station','Deck'),'stairs_u',(-230,556,262),(0,556,262)),
+     mfloor=('mono_station',(-336,300,76),0,P('mono_station','Deck'),'platform',(330,556,0),(0,556,112)),
+     mleg=('mono_station',(-336,300,206),0,P('mono_station','Leg',2),'platform_post_256',(230,240,0),(-22,310,200)),
+     mpost=('mono_straight',(0,100,400),0,P('mono_straight','MonoPost'),'mono_post_256',(120,80,0),(0,228,375)),
+     mshaft=('mono_post_256',(0,330,620),0,P('mono_post_256','MonoLeg'),'mono_shaft_512',(0,60,0),(0,330,364)),
+     mrail=('mono_station',(0,300,60),0,P('mono_station','Mono',1),'mono_straight',(150,560,0),(0,812,70)),
      plat2=('platform',(0,300,110),0,P('platform','Deck',1),'platform',(0,200,0),(0,556,112)),
      steps2=('platform',(0,300,110),0,P('platform','Deck',1),'deck_stairs',(0,200,0),(0,556,112)),
      side=('platform',(-256,428,110),0,P('platform','Deck',3),'platform',(330,556,0),(0,556,112)),
@@ -79,6 +96,14 @@ def cases():
      landing=('stairs_u',(0,500,0),0,P('stairs_u','Step'),'stair_landing',(0,200,0),(0,500,258)),
      floor=('stairs_u',(0,500,0),0,P('stairs_u','Deck'),'platform',(0,200,0),(0,500,258)),
      rail=('stair_landing',(0,420,60),180,P('stair_landing','Deck'),'deck_rail',(0,0,0),(0,292,62)),
+     sfloor=('dlc05scaffplatform2x2a',(0,300,114),0,R('dlc05scaffplatform2x2a','P-SFloor01',(0,128)),'platform',(0,180,0),(0,428,112)),
+     sstair=('dlc05scaffstaira',(0,300,60),90,R('dlc05scaffstaira','P-SStairs01',(-128,0)),'platform',(330,428,0),(0,428,66)),
+     stower=('dlc05scaffplatform2x2a',(0,300,264),0,R('dlc05scaffplatform2x2a','P-SFloor01',(0,128)),'stairs_u',(0,200,270),(0,428,262)),
+     sland=('dlc05scaffplatform2x2a',(0,300,114),0,R('dlc05scaffplatform2x2a','P-SFloor01',(0,128)),'stair_landing',(0,180,0),(0,428,112)),
+     sframe=('dlc05scaffframe2x1x1a',(0,330,20),0,R('dlc05scaffframe2x1x1a','P-SFrameStack01-Dif',None),'platform',(0,100,0),(0,330,290)),
+     wire=('straight',(0,100,190),0,P('straight','Wire',1),'switch_on',(220,120,0),(17,228,144)),
+     wireoff=('straight',(0,100,190),0,P('straight','Wire',3),'switch_off',(220,360,0),(17,484,144)),
+     mwire=('mono_straight',(0,100,190),0,P('mono_straight','Wire',1),'switch_on',(280,120,0),(59,228,156)),
      post=('straight',(0,100,400),0,P('straight','Post'),'post0',(120,80,0),(0,356,371)),
      pole=('post0',(0,330,560),0,P('post0','Pole'),'post_ext_256',(0,60,0),(0,330,162)),
      drop1=('ride_drop_base',(0,420,0),0,P('ride_drop_base','Drop'),'ride_drop_mid',(150,420,66),(0,420,320)),

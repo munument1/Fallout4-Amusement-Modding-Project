@@ -1,21 +1,43 @@
-Build your own roller coaster in a Fallout 4 settlement. Snap the rails together, look at any rail and press E, and the rest of the track back to the station is laid for you. Nine finished coasters are included, modelled on real ones. This is a work in progress and is not released yet.
+Wasteland Coasters is a settlement mod for Fallout 4. Build your own roller coasters, rides and monorail, and ride them.
 
-0:00 Wasteland Coasters
-0:04 One-button track completion
-0:19 Raised stations
-0:27 Nine ready-made coasters
-1:01 Frost Dragon: hold, vertical drop, loop
-1:27 First-person ride
+Build the drops and loops wherever you like. Leave workshop mode, look at a rail and press E. If the game finds a route back to the station, it lays the remaining track and puts a cart at the platform.
 
-The ready-made coasters and the rides they are based on
-Small: Little Wizard (Wizard Race, Gyeongju World), Figure Eight 1902 (Leap-the-Dips), Switchback 1884 (Switchback Railway, Coney Island)
-Medium: Mad Molerat (Wild Mouse), Double Dip (Jack Rabbit, Kennywood), Twin Wolves (Skoll & Hati, Gyeongju World)
-Large: Commonwealth Twister (Cyclone, Coney Island), Long Haul (Magnum XL-200), Frost Dragon (Draken, Gyeongju World)
+You can also place a ready-made coaster in one go. Frost Dragon, inspired by Draken at Gyeongju World, pauses at the brink of a vertical drop. Radstorm Launch takes its cue from Storm Runner at Hersheypark and uses launch rails to accelerate the cart.
 
-폴아웃 4 정착지에 롤러코스터를 짓는 모드입니다. 레일을 이어 붙이다가 아무 레일이나 보고 E를 누르면 정거장까지 남은 선로가 자동으로 이어집니다. 실제 롤러코스터를 본뜬 완성 코스 9종도 들어 있습니다. 아직 개발 중이며 배포 전입니다.
+Wire lights to rail switches and the passing cart can turn them on or off. A timed switch goes off again after the number of seconds you type in. Hang a photo camera on any rail and the cart waits there for as long as you set. For an elevated station, stack stair tower sections and snap on scaffolding from Contraptions Workshop.
 
-Rails, carts and supports use the Nuka-World DLC's own models. The first-person view that tilts with the track needs F4SE and a small plugin made for this mod. Filmed in the game in slow motion and played back at normal speed. The music and the wheel sound were synthesised and added in the edit. AI tools assisted with the mod, captions and edit.
+Step up to a ticket machine to ride. Swing through a full 360° in a ship built from the hull of the USS Constitution, try the carousel and drop tower, or take a spin on the Ferris wheels. The Nuka-World Ferris Wheel has a more adventurous counterpart, the Rolling Car Wheel, with cars that roll along tracks inside the wheel. Nearby settlers and companions can join the rides. On the monorail, up to three of your current companions sit with you, and so does Dogmeat.
 
-Designed by Party1Noodle.
+Requires Fallout 4 and the Nuka-World DLC. The scaffolding comes from the Contraptions Workshop DLC. The camera that tilts with the track and the passengers need F4SE and Address Library.
 
-#Fallout4 #SettlementBuilding #Fallout4Mods
+Music: “Main Theme” from OpenRCT2 by Allister Brimble, licensed under CC BY-SA 4.0.
+https://openrct2.io/
+https://www.youtube.com/watch?v=PDB38MNFvnQ
+https://creativecommons.org/licenses/by-sa/4.0/
+The music is used whole. Our edit of this video is shared under the same licence.
+
+This mod is unaffiliated with any real amusement park.
+
+0:00 Building your own track
+0:27 Ready-made coasters
+0:52 Frost Dragon
+1:18 Radstorm Launch and rail switches
+1:45 Swing ship and carousel
+2:09 Drop tower and Ferris wheels
+2:28 Monorail
+
+한국어 설명
+수직 낙하와 루프를 원하는 자리에 놓고 레일을 자유롭게 이어 보세요. 작업장 모드에서 나온 뒤 레일을 보고 E 키를 누르면 정거장까지 돌아갈 길을 찾습니다. 길이 있으면 남은 레일이 자동으로 이어지고 정거장에 카트가 생깁니다.
+
+완성형 코스터를 통째로 놓을 수도 있습니다. 경주월드 드라켄에서 아이디어를 얻은 ‘서리 드래곤’은 절벽 끝에서 잠시 멈췄다가 수직으로 떨어집니다. ‘방사능 폭풍 발사’는 허시파크의 스톰 러너를 본떠 발사 레일로 카트를 가속합니다.
+
+레일 스위치에 조명을 연결하면 카트가 지나갈 때 불을 켜거나 끌 수 있습니다. 시간제 스위치는 직접 입력한 시간이 지나면 저절로 꺼집니다. 아무 레일에나 기념사진 카메라를 달면 카트가 그곳에서 정한 시간만큼 멈췄다가 다시 출발합니다. 높은 정거장에는 계단통을 쌓고 콘트랩션 워크숍의 비계를 연결할 수 있습니다.
+
+놀이기구는 매표기에서 탑니다. 컨스티튜션호 선체로 만든 360도 바이킹, 회전목마, 자유낙하 탑과 대관람차가 있습니다. 누카월드 대관람차와 달리 롤링 대관람차에서는 객차 자체가 굴러갑니다. 가까운 정착민과 동료도 놀이기구에 탑니다. 모노레일에는 함께 다니는 동료가 최대 세 명까지, 그리고 도그밋이 같이 앉아 갑니다.
+
+폴아웃 4 본편과 누카월드 DLC가 필요합니다. 비계는 콘트랩션 워크숍 DLC의 부품입니다. 레일을 따라 기우는 시점과 동료 탑승에는 F4SE와 Address Library가 필요합니다.
+
+음악: OpenRCT2의 〈Main Theme〉(Allister Brimble), CC BY-SA 4.0.
+이 모드는 실제 놀이공원과 제휴 관계가 없습니다.
+
+#Fallout4 #Fallout4Mods #SettlementBuilding

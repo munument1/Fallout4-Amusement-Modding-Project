@@ -5,17 +5,30 @@
 #include <RE/Fallout.h>
 #include <cmath>
 #include <atomic>
+#include <mutex>
+#include <shared_mutex>
+#include <vector>
 
-F4SE_PLUGIN_VERSION = []() noexcept {
+// One file for the three flat releases: F4SE 0.7 and later reads this record, F4SE 0.6.23 (game 1.10.163) asks F4SEPlugin_Query.
+F4SE_EXPORT constinit auto F4SEPlugin_Version = [] {
 	F4SE::PluginVersionData v{};
-	v.PluginVersion({ 0, 1, 0, 0 });
+	v.PluginVersion({ 0, 4, 0, 0 });
 	v.PluginName("P1NCoasterView");
 	v.AuthorName("Party1noodle");
 	v.UsesAddressLibrary(true);
+	v.UsesAddressLibraryAE(true);
 	v.IsLayoutDependent(true);
-	v.CompatibleVersions({ F4SE::RUNTIME_LATEST });
+	v.IsLayoutDependentAE(true);
+	v.CompatibleVersions({ F4SE::RUNTIME_1_10_984, F4SE::RUNTIME_1_11_240 });
 	return v;
 }();
+F4SE_EXPORT bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* a_f4se, F4SE::PluginInfo* a_info)
+{
+	a_info->infoVersion = F4SE::PluginInfo::kVersion;
+	a_info->name = "P1NCoasterView";
+	a_info->version = F4SEPlugin_Version.pluginVersion;
+	return !a_f4se->IsEditor() && a_f4se->RuntimeVersion() == F4SE::RUNTIME_1_10_163;
+}
 
 namespace
 {
@@ -37,8 +50,7 @@ namespace
 	V Carry(const Frame& level, const Frame& cart, const V& v) { return Put(cart, Dot(level.r, v), Dot(level.f, v), Dot(level.u, v)); }
 
 	std::atomic<std::uint32_t> cartID{ 0 };
-	std::atomic<float>         headUp{ 95.0f }, headOn{ 0.0f };
-	std::atomic<int>           frames{ 0 };
+	std::atomic<float>         headUp{ 95.0f }, headOn{ 0.0f }, headSide{ 0.0f }, headTurn{ 0.0f };
 	std::atomic<bool>          onNode{ false };        // the ride moves inside its model: read that node, and let the mouse turn away from the heading at the start
 	std::atomic<float>         heading{ 0.0f };
 	RE::BSFixedString          node;                   // written before cartID is set, read only while it is set
@@ -71,15 +83,173 @@ namespace
 		if (body && onNode) body = body->GetObjectByName(node);
 		if (!body || !player || !root) return;
 		const float h = onNode ? heading.load() : player->data.angle.z, s = std::sin(h), c = std::cos(h);
-		const Frame level{ { c, -s, 0 }, { s, c, 0 }, { 0, 0, 1 } }, cart = From(body->world.rotate), view = From(root->local.rotate);
-		const V     was = root->local.translate, eye = body->world.translate + Put(cart, 0, headOn.load(), headUp.load());
+		const Frame level{ { c, -s, 0 }, { s, c, 0 }, { 0, 0, 1 } }, own = From(body->world.rotate), view = From(root->local.rotate);
+		const float t = headTurn, ts = std::sin(t), tc = std::cos(t);      // the rider may look another way than the node
+		const Frame cart{ Put(own, tc, -ts, 0), Put(own, ts, tc, 0), own.u };
+		const V     was = root->local.translate, eye = body->world.translate + Put(own, headSide.load(), headOn.load(), headUp.load());
 		To({ Carry(level, cart, view.r), Carry(level, cart, view.f), Carry(level, cart, view.u) }, root->local.rotate);
 		root->local.translate = eye;
 		RE::NiUpdateData data{};
 		root->Update(data);
-		if (frames++ % 45 == 0)
-			REX::INFO("outer {} h {:.2f} cart f {:.2f} {:.2f} {:.2f} u {:.2f} {:.2f} {:.2f} | view r {:.2f} {:.2f} {:.2f} f {:.2f} {:.2f} {:.2f} u {:.2f} {:.2f} {:.2f} | eye moved {:.1f} {:.1f} {:.1f}",
-				outer.load(), h, cart.f.x, cart.f.y, cart.f.z, cart.u.x, cart.u.y, cart.u.z, view.r.x, view.r.y, view.r.z, view.f.x, view.f.y, view.f.z, view.u.x, view.u.y, view.u.z, eye.x - was.x, eye.y - was.y, eye.z - was.z);
+	}
+
+	// Passengers: people who sit (or a dog that stands) somewhere on the ground are drawn in a seat of the ride instead.  Only their picture is
+	// moved, after the game has posed them, so they lean and turn over with the ride and nothing about the actors themselves changes.
+	struct Guest
+	{
+		std::uint32_t     who, ride;
+		RE::BSFixedString node;
+		V                 at;
+		float             turn;
+		std::int32_t      pose;      // 0 sits as on a chair, 1 stands with the feet at the place, 2 sits astride
+	};
+	std::vector<Guest> guests;
+	std::mutex         guard;
+	// The game lays out a body more than once in a frame, in several places.  So the wish is kept with the body's own node, and whenever the
+	// game works out where that node is, our answer stands instead; everything below the node follows by itself.
+	struct Wish
+	{
+		RE::NiPointer<RE::NiAVObject> body;
+		RE::NiMatrix3                rotate;
+		V                            translate;
+	};
+	Wish             wishes[64];
+	std::atomic<int>  wished{ 0 };
+	std::shared_mutex worldLock;
+	void ClearWishes()
+	{
+		const std::scoped_lock lock{ worldLock };
+		wished = 0;
+		for (auto& w : wishes) w.body = nullptr;
+	}
+	using World_t = void (*)(RE::NiAVObject*, RE::NiUpdateData*);
+	std::pair<std::uintptr_t, World_t> worlds[16];
+	std::atomic<int> classes{ 0 };      // class of node -> what it did before
+	void World(RE::NiAVObject* a_node, RE::NiUpdateData* a_data)
+	{
+		const auto table = *reinterpret_cast<std::uintptr_t*>(a_node);
+		World_t original = nullptr;
+		// Entries are only ever added, and counted once they are complete, so looking them up needs no lock.
+		for (int i = 0, n = classes; i < n; ++i)
+			if (worlds[i].first == table) original = worlds[i].second;
+		if (original) original(a_node, a_data);
+		if (!wished) return;
+		const std::shared_lock lock{ worldLock };
+		for (int i = 0; i < wished; ++i)
+			if (wishes[i].body.get() == a_node) {
+				a_node->world.rotate = wishes[i].rotate;
+				a_node->world.translate = wishes[i].translate;
+				break;
+			}
+	}
+	// Caller holds worldLock. World never acquires guard.
+	void Watch(RE::NiAVObject* a_body)
+	{
+		const auto table = *reinterpret_cast<std::uintptr_t*>(a_body);
+		const int n = classes;
+		for (int i = 0; i < n; ++i)
+			if (worlds[i].first == table) return;
+		if (n == 16) return;
+		const auto old = reinterpret_cast<World_t>(reinterpret_cast<std::uintptr_t*>(table)[0x34]);
+		worlds[n] = { table, old };
+		classes = n + 1;
+		REL::Relocation<std::uintptr_t>(table).write_vfunc(0x34, World);
+	}
+	// From a chair onto a horse: the thighs open and drop, everything below them follows.
+	void Astride(RE::NiAVObject* a_body, const Frame& a_seat)
+	{
+		static const RE::BSFixedString name[2]{ "LLeg_Thigh", "RLeg_Thigh" };
+		constexpr float                open = 0.62f, down = 0.62f;
+		for (int i = 0; i < 2; ++i) {
+			auto* bone = a_body->GetObjectByName(name[i]);
+			if (!bone || !bone->parent) continue;
+			const float s = i ? 1.0f : -1.0f, so = std::sin(open) * s, co = std::cos(open), sd = std::sin(down), cd = std::cos(down);
+			const auto  move = [&](const V& v) {
+				const float x = Dot(v, a_seat.r), y = Dot(v, a_seat.f), z = Dot(v, a_seat.u);
+				const float y1 = y * cd + z * sd, z1 = z * cd - y * sd;                  // the knees go down
+				return Put(a_seat, x * co + y1 * so, y1 * co - x * so, z1);              // and out to their side
+			};
+			const Frame w = From(bone->world.rotate), p = From(bone->parent->world.rotate);
+			const auto  in = [&](const V& v) { return V{ Dot(v, p.r), Dot(v, p.f), Dot(v, p.u) }; };
+			To(Frame{ in(move(w.r)), in(move(w.f)), in(move(w.u)) }, bone->local.rotate);
+			RE::NiUpdateData data{};
+			bone->Update(data);
+		}
+	}
+	// Turn a bone, and all below it, about the seat's own right axis; more than nothing lifts what hangs down to the front.
+	void Lift(RE::NiAVObject* a_bone, const Frame& a_seat, float a_angle)
+	{
+		const float s = std::sin(a_angle), c = std::cos(a_angle);
+		const auto  move = [&](const V& v) {
+			const float x = Dot(v, a_seat.r), y = Dot(v, a_seat.f), z = Dot(v, a_seat.u);
+			return Put(a_seat, x, y * c - z * s, z * c + y * s);
+		};
+		const Frame w = From(a_bone->world.rotate), p = From(a_bone->parent->world.rotate);
+		const auto  in = [&](const V& v) { return V{ Dot(v, p.r), Dot(v, p.f), Dot(v, p.u) }; };
+		To(Frame{ in(move(w.r)), in(move(w.f)), in(move(w.u)) }, a_bone->local.rotate);
+		RE::NiUpdateData data{};
+		a_bone->Update(data);
+	}
+	// Now and then somebody counts as seated while the body still stands.  Stretched legs are bent then; those of a seated body are left alone.
+	void Bend(RE::NiAVObject* a_body, const Frame& a_seat)
+	{
+		static const RE::BSFixedString name[2][3]{ { "LLeg_Thigh", "LLeg_Calf", "LLeg_Foot" }, { "RLeg_Thigh", "RLeg_Calf", "RLeg_Foot" } };
+		for (auto& leg : name) {
+			RE::NiAVObject* b[3]{};
+			for (int i = 0; i < 3; ++i) b[i] = a_body->GetObjectByName(leg[i]);
+			if (!b[0] || !b[1] || !b[2] || !b[0]->parent || !b[1]->parent) continue;
+			for (int i = 0; i < 2; ++i) {
+				const V     d = b[i + 1]->world.translate - b[i]->world.translate;
+				const float f = Dot(d, a_seat.f), u = Dot(d, a_seat.u), now = std::atan2(f, -u);      // 0 hangs down, a quarter turn points ahead
+				if (i == 0 && now < 0.85f) Lift(b[i], a_seat, 1.45f - now);
+				if (i == 1 && now > 0.75f) Lift(b[i], a_seat, 0.05f - now);
+			}
+		}
+	}
+	void Guests()
+	{
+		const std::scoped_lock l{ guard };
+		int       n = 0;
+		for (auto& g : guests) {
+			auto* form = RE::TESForm::GetFormByID(g.who);
+			auto* who = form ? form->IsReference() ? static_cast<RE::TESObjectREFR*>(form) : nullptr : nullptr;      // an actor is one too, though its form type is another
+			auto* ride = RE::TESForm::GetFormByID<RE::TESObjectREFR>(g.ride);
+			if (!who || !ride || who->IsDeleted() || ride->IsDeleted()) continue;
+			auto* body = who->Get3D();
+			auto* place = ride->Get3D();
+			if (place) place = place->GetObjectByName(g.node);
+			if (!body || !place) continue;
+			const float ts = std::sin(g.turn), tc = std::cos(g.turn);
+			const Frame own = From(place->world.rotate), seat{ Put(own, tc, -ts, 0), Put(own, ts, tc, 0), own.u }, was = From(body->world.rotate);
+			V           off{ 0, 0, 0 };
+			if (g.pose != 1) {
+				static const RE::BSFixedString hips{ "Pelvis" };
+				if (auto* bone = body->GetObjectByName(hips)) {
+					const V d = bone->world.translate - body->world.translate;
+					off = { Dot(was.r, d), Dot(was.f, d), Dot(was.u, d) };
+				} else
+					off = { 0, 0, 45.0f };
+			}
+			const V to = place->world.translate + Put(own, g.at.x, g.at.y, g.at.z) - Put(seat, off.x, off.y, off.z);
+			if (n < 64) {
+				const std::scoped_lock lock{ worldLock };
+				auto& w = wishes[n];
+				To(seat, w.rotate);
+				w.translate = to;
+				Watch(body);
+				w.body = RE::NiPointer<RE::NiAVObject>{ body };
+				wished = std::max(wished.load(), ++n);
+			}
+			To(seat, body->local.rotate);
+			body->local.translate = to;
+			RE::NiUpdateData data{};
+			body->Update(data);
+			if (g.pose == 0) Bend(body, seat);
+			if (g.pose == 2) Astride(body, seat);
+		}
+		const std::scoped_lock lock{ worldLock };
+		for (int i = n; i < wished; ++i) wishes[i].body = nullptr;
+		wished = n;
 	}
 
 	void FirstPersonUpdate(RE::TESCameraState* a_state, RE::BSTSmartPointer<RE::TESCameraState>& a_next)
@@ -90,34 +260,88 @@ namespace
 	void CameraUpdate(RE::TESCamera* a_camera)
 	{
 		outer = true;
+		Guests();
 		camera(a_camera);
 		if (!cartID && hid) Arms();
 		if (a_camera->currentState && a_camera->currentState->id == RE::CameraState::kFirstPerson) Set(a_camera);
 	}
 
+	// The passengers do not depend on the kind of camera: they are placed after every update of the player.
+	using Player_t = void (*)(RE::Actor*, float);
+	Player_t player_{ nullptr };
+	void PlayerUpdate(RE::Actor* a_player, float a_delta)
+	{
+		player_(a_player, a_delta);
+		Guests();
+	}
+
 	bool Follow(std::monostate, RE::TESObjectREFR* a_cart, float a_up, float a_on)
 	{
 		if (!a_cart || !update) return false;
-		cartID = 0; onNode = false; headUp = a_up; headOn = a_on; frames = 0; cartID = a_cart->GetFormID();
-		REX::INFO("follow {:08X}", a_cart->GetFormID());
+		cartID = 0; onNode = false; headUp = a_up; headOn = a_on; headSide = 0.0f; headTurn = 0.0f; cartID = a_cart->GetFormID();
+		F4SE::log::info("follow {:08X}", a_cart->GetFormID());
 		return true;
 	}
-	bool FollowNode(std::monostate, RE::TESObjectREFR* a_ride, RE::BSFixedString a_node, float a_heading)
+	// x, y, z: the eyes, measured in the node; turn: degrees to the right of the node's own forward
+	bool FollowPlace(std::monostate, RE::TESObjectREFR* a_ride, RE::BSFixedString a_node, float a_heading, float a_x, float a_y, float a_z, float a_turn)
 	{
 		auto* body = a_ride && update ? a_ride->Get3D() : nullptr;
 		if (!body || !body->GetObjectByName(a_node)) return false;
-		cartID = 0; node = a_node; heading = a_heading * 0.017453293f; onNode = true; headUp = 0.0f; headOn = 0.0f; frames = 0; cartID = a_ride->GetFormID();
-		REX::INFO("follow {:08X} {}", a_ride->GetFormID(), a_node.c_str());
+		cartID = 0; node = a_node; heading = a_heading * 0.017453293f; onNode = true; headUp = a_z; headOn = a_y; headSide = a_x; headTurn = a_turn * 0.017453293f; cartID = a_ride->GetFormID();
+		F4SE::log::info("follow {:08X} {}", a_ride->GetFormID(), a_node.c_str());
 		return true;
 	}
-	void Release(std::monostate) { cartID = 0; REX::INFO("release after {} frames", frames.load()); }
+	bool Seat(std::monostate, RE::TESObjectREFR* a_who, RE::TESObjectREFR* a_ride, RE::BSFixedString a_node, float a_x, float a_y, float a_z, float a_turn, std::int32_t a_pose)
+	{
+		auto* body = a_who && a_ride && update ? a_ride->Get3D() : nullptr;
+		if (!body || !body->GetObjectByName(a_node)) return false;
+		const std::scoped_lock l{ guard };
+		std::erase_if(guests, [&](const Guest& g) { return g.who == a_who->GetFormID(); });
+		if (guests.size() >= 64) return false;
+		guests.push_back({ a_who->GetFormID(), a_ride->GetFormID(), a_node, { a_x, a_y, a_z }, a_turn * 0.017453293f, a_pose });
+		auto* own = a_who->Get3D();
+		F4SE::log::info("seat {:08X} on {:08X} {} hips {}", a_who->GetFormID(), a_ride->GetFormID(), a_node.c_str(), own && own->GetObjectByName(RE::BSFixedString("Pelvis")));
+		return true;
+	}
+	bool Ready(std::monostate) { return update != nullptr; }
+	void Unseat(std::monostate, RE::TESObjectREFR* a_ride)
+	{
+		const std::scoped_lock l{ guard };
+		F4SE::log::info("unseat, guests {}", guests.size());
+		std::erase_if(guests, [&](const Guest& g) { return !a_ride || g.ride == a_ride->GetFormID(); });
+		ClearWishes();
+	}
+	bool FollowNode(std::monostate a_self, RE::TESObjectREFR* a_ride, RE::BSFixedString a_node, float a_heading) { return FollowPlace(a_self, a_ride, a_node, a_heading, 0, 0, 0, 0); }
+	void Release(std::monostate) { cartID = 0; }
 
 	bool Bind(RE::BSScript::IVirtualMachine* a_vm)
 	{
 		a_vm->BindNativeMethod("P1NRCView", "Follow", Follow);
 		a_vm->BindNativeMethod("P1NRCView", "FollowNode", FollowNode);
+		a_vm->BindNativeMethod("P1NRCView", "FollowPlace", FollowPlace);
 		a_vm->BindNativeMethod("P1NRCView", "Release", Release);
+		a_vm->BindNativeMethod("P1NRCView", "Seat", Seat);
+		a_vm->BindNativeMethod("P1NRCView", "Unseat", Unseat);
+		a_vm->BindNativeMethod("P1NRCView", "Ready", Ready);
 		return true;
+	}
+	// F4SE for 1.10.163 has no task that stays; there a call the game makes once a frame is led through here.
+	using Frame_t = void (*)(void*);
+	Frame_t frame{ nullptr };
+	void OnFrame(void* a_object)
+	{
+		Guests();
+		frame(a_object);
+	}
+	void HookFrame()
+	{
+		const auto& site = RE::HookSites::OnIdleDemoteQueuedActors;
+		const auto  address = site.address();
+		if (!address || *reinterpret_cast<const std::uint8_t*>(address) != 0xE8) {
+			F4SE::log::error("no call once a frame here");
+			return;
+		}
+		frame = reinterpret_cast<Frame_t>(F4SE::GetTrampoline().write_call<5>(address, &OnFrame));
 	}
 	void Message(F4SE::MessagingInterface::Message* a_msg)
 	{
@@ -126,14 +350,28 @@ namespace
 			update = reinterpret_cast<Update_t>(table.write_vfunc(0x0B, FirstPersonUpdate));
 			REL::Relocation<std::uintptr_t> own{ RE::VTABLE::PlayerCamera[0] };
 			camera = reinterpret_cast<Camera_t>(own.write_vfunc(0x03, CameraUpdate));
-			REX::INFO("view hooks in place");
+			REL::Relocation<std::uintptr_t> walk{ RE::VTABLE::PlayerCharacter[0] };
+			player_ = reinterpret_cast<Player_t>(walk.write_vfunc(0xCF, PlayerUpdate));
+			// neither the camera's nor the player's own update can be relied on for the passengers, so F4SE calls us once a frame
+			if (F4SE::TaskInterface::HasTaskPermanent())
+				F4SE::GetTaskInterface()->AddTaskPermanent([]() {
+					Guests();
+				});
+			F4SE::log::info("view hooks in place, frame {}", F4SE::TaskInterface::HasTaskPermanent() ? "task" : frame ? "call" : "none");
 		}
-		if (a_msg->type == F4SE::MessagingInterface::kPreLoadGame || a_msg->type == F4SE::MessagingInterface::kNewGame) cartID = 0;
+		if (a_msg->type == F4SE::MessagingInterface::kPreLoadGame || a_msg->type == F4SE::MessagingInterface::kNewGame) {
+			cartID = 0;
+			const std::scoped_lock l{ guard };
+			guests.clear();
+			ClearWishes();
+		}
 	}
 }
 
 F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 {
-	F4SE::Init(a_f4se);
+	const bool task = a_f4se->RuntimeVersion() != F4SE::RUNTIME_1_10_163;
+	F4SE::Init(a_f4se, F4SE::InitInfo{ .trampoline = !task, .trampolineSize = 14 });
+	if (!task) HookFrame();
 	return F4SE::GetMessagingInterface()->RegisterListener(Message) && F4SE::GetPapyrusInterface()->Register(Bind);
 }

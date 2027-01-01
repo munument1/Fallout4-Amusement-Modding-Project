@@ -7,7 +7,7 @@ from pathlib import Path
 R=Path(__file__).resolve().parents[1];sys.path[:0]=[str(R/'test'),str(R/'src')]
 import lab as L,pieces as K,coaster_kit as B
 C=[75008.,-62848.,964.];WS='161f4b'
-NAMES={B.PIECE[k]:k for k in B.ORDER}|{B.HALL+i:k for i,k in enumerate(B.STAND)}|{B.POSTS+i:f'post{i}' for i in range(3)}|{B.SETS+i:k for i,k in enumerate(B.F.B)}|{B.RIDE+i:k for i,k in enumerate(B.RIDES)}
+NAMES={B.PIECE[k]:k for k in B.ORDER}|{B.HALL+i:k for i,k in enumerate(B.STAND)}|{B.POSTS+i:f'post{i}' for i in range(3)}|{B.SETS+i:k for i,k in enumerate(B.F.B)}|{B.RIDE+i:k for i,k in enumerate(B.RIDES)}|{B.WIRES+i:k for i,k in enumerate(B.switches.KIND)}|{B.MONO+i:k for i,k in enumerate(B.MONOS)}
 def right(h):h=math.radians(h);return lambda p:[p[0]*math.cos(h)+p[1]*math.sin(h),-p[0]*math.sin(h)+p[1]*math.cos(h),p[2]]
 class Shop:
     def __init__(s,x,name):

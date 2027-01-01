@@ -17,7 +17,10 @@ P=dict(
  hold=('Holding Brake','정지 레일',L,0,0,0,0,'hold'),loop=('Loop','수직 루프',LOOP,0,0,0,0,'loop'),
  **{('up' if h>0 else 'down')+str(abs(h)):(f'Gentle {"Rise" if h>0 else "Dip"} {abs(h)}',f'완만한 {"오름" if h>0 else "내림"} {abs(h)}',L,0,0,0,h,'ease') for h in(32,64,128,-32,-64,-128)},
  quarter=('Track Spacer 128','맞춤 직선 128',L/4,0,0,0,0,'rail'),eighth=('Track Spacer 64','맞춤 직선 64',L/8,0,0,0,0,'rail'),
- brake=('Brakes','브레이크',L,0,0,0,0,'brake'),station=('Station','정거장',L,0,0,0,0,'station'))
+ brake=('Brakes','브레이크',L,0,0,0,0,'brake'),station=('Station','정거장',L,0,0,0,0,'station'),
+ boost=('Launch Rail','발사 레일',L,0,0,0,0,'boost'),
+ launchhalf=('Short Launch Rail','짧은 발사 레일',L/2,0,0,0,0,'boost'),launchup=('Launch Climb','오르막 발사 레일',L,0,SLOPE,SLOPE,0,'boost'),launchdown=('Launch Drop','내리막 발사 레일',L,0,-SLOPE,-SLOPE,0,'boost'),
+ launchdive=('Vertical Launch Drop Start','수직 급강하 발사 시작',2*L,0,0,-90.,0,'boost'),launchover=('Overhang Launch Drop Start','100도 급강하 발사 시작',2*L,0,0,-100.,0,'boost'),launchfall=('Vertical Launch','수직 발사 레일',L,0,-90.,-90.,0,'boost'))          # new pieces go to the end: their place is their number in the plugin
 def frame(name,u):
     """Centre line at the fraction u: position and the columns right, forward, up (with the lean)."""
     _,_,n,turn,a,b,lean,kind=P[name]

@@ -105,7 +105,7 @@ def car(M,hi):
     for s in(-1,1):          # two benches that face each other
         for k in range(3 if hi else 1):w=7.4 if hi else 24;a=s*(24+k*8.2) if hi else s*33;M.add(*slab(a-w/2,a+w/2,-39,39,-H+31,-H+34,.7),'woody')
         M.add(*slab(s*24-1.5,s*24+1.5,-38,38,-H+8,-H+31,.5),'woodred')
-    M.add(*slab(-46,46,-38,38,-H+6,-H+9.5,.5),'woody')
+    M.add(*slab(-40,40,-32,32,-H+6,-H+9.5,.5),'woody')
 def objects(sheet,hi):
     import bake as B
     M=Mesh();dict(ferris_frame=frame,ferris_wheel=wheel,ferris_car=car)[sheet](M,hi);return [B.objects(sheet+'m',M,(0,))]

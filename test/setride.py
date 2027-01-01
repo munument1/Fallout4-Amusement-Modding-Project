@@ -23,6 +23,20 @@ def run(x):
                 if g and int(g['baseId'],16)-s.base==0x8c0:cart=f'{i:08x}'
     new=[q for q in s.ours(low,s.mark()) if q[1] in K.P];s.note('rails',len(new),'of',len(D['rails']),'cart',cart,'after %.0f s'%(time.time()-t));st=f"{next(q[0] for q in new if q[1]=='station'):08x}"
     view('built',(-.75,-.75),.5);view('side',(.95,-.3),.12)
+    for n,e,q,fov in(('station side',(1150,700,520),(330,256,120),55),('stair tower',(900,-250,330),(480,256,100),50),('platform',(560,330,395),(150,300,240),75),('wheels',(-190,150,255),(0,256,262),45)):
+        at=lambda v:(lambda w:[C[0]+w[0],C[1]+w[1],C[2]+up+w[2]])(rot([float(v[0]),float(v[1]),float(v[2])]));x.cam(at(e),at(q),fov);time.sleep(.5);snap(n)
+    b4=Image.new('RGB',(1920,1080))
+    for i,n in enumerate(out[-4:]):b4.paste(Image.open(s.root/(n+'.png')).convert('RGB').resize((960,540)),(i%2*960,i//2*540))
+    b4.save(R/'build/setstation.jpg')
+    L_=[(n,w) for n,w in D['rails'] if K.P[n][7]=='boost'][:4];o2=[]
+    for i,(n,w) in enumerate(L_):          # every launch rail from the side and from where one arrives
+        h=math.radians(w[3]*45);g=[w[0],w[1],up+w[2]+B.BASE];q,_=K.frame(n,.5);Q=[g[0]+q[0]*math.cos(h)+q[1]*math.sin(h),g[1]-q[0]*math.sin(h)+q[1]*math.cos(h),g[2]+q[2]];f_=[math.sin(h),math.cos(h)];r_=[math.cos(h),-math.sin(h)]
+        for c_,e in(('side',[Q[0]-r_[0]*520-f_[0]*260,Q[1]-r_[1]*520-f_[1]*260,Q[2]+60]),('from behind',[g[0]-f_[0]*330+r_[0]*60,g[1]-f_[1]*330+r_[1]*60,g[2]+130])):
+            x.cam([a_+b_ for a_,b_ in zip(C,rot(e))],[a_+b_ for a_,b_ in zip(C,rot(Q))],60);time.sleep(.5);snap(f'{n} {i} {c_}');o2.append(out[-1])
+    if o2:
+        b4=Image.new('RGB',(1920,540*-(-len(o2)//2)))
+        for i,n in enumerate(o2):b4.paste(Image.open(s.root/(n+'.png')).convert('RGB').resize((960,540)),(i%2*960,i//2*540))
+        b4.save(R/'build/setlaunch.jpg')
     if not cart:import re;v=s.c(f'{st}.sv');s.note('station says',re.findall(r'\b(?:closed|busy|count|legs|stall|riding|cart|total) = [^\n]*',v));return
     s.call('hud.set',visible=True);s.call('camera.set',mode='third');a=rot([170.,256.,up+B.BASE-60]);s.c('tcl');s.move('player',a,270+ang);s.wait(40);s.c(f'{st}.activate player');time.sleep(1.);s.note('menu',s.menus());s.key('Enter',d=.05);t0=time.perf_counter();rows=[];k=0;off=None;looked=0
     while time.perf_counter()-t0<D['sec']*1.35+14:

@@ -1,4 +1,4 @@
-Scriptname P1NRCRail extends ObjectReference
+Scriptname P1NRCRail extends P1NRCTimed
 ; Every rail. Looking at a rail of an unfinished track offers "Connect to the station"; the station does the work.
 Form Property StationForm Auto Const
 Message Property SayLoose Auto Const
@@ -7,6 +7,12 @@ P1NRCStation Property Track Auto Hidden
 
 Event OnActivate(ObjectReference akActor)
     if akActor != Game.GetPlayer()
+        return
+    endif
+    if AskTime && !Ask()
+        return                                     ; the holding brake: how long the cart waits on it
+    endif
+    if Track
         return
     endif
     ObjectReference[] near = FindAllReferencesOfType(StationForm, 14000.0)
@@ -22,6 +28,10 @@ Event OnActivate(ObjectReference akActor)
 EndEvent
 
 Function Changed()
+    if Track
+        Track.Opened(self as ObjectReference)
+        return
+    endif
     ObjectReference[] near = FindAllReferencesOfType(StationForm, 14000.0)
     int i = 0
     while i < near.Length

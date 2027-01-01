@@ -1,0 +1,112 @@
+[center][size=6][b]Wasteland Coasters[/b][/size]
+[size=4]Build your own roller coasters, rides and monorail in any settlement, and ride them.[/size][/center]
+
+Snap track together piece by piece, leave workshop mode, look at a rail and press E. If there is a way back to the station, the game lays the missing track and brings a cart. Then get in. The camera tilts with the track, through loops and straight down.
+
+[size=4][b]What's in it[/b][/size]
+[list]
+[*][b]Build-it-yourself coasters.[/b] Turns, hills, chain lifts, vertical and 100° drops, a full loop, launch rails and brakes. The cart's speed follows the track. If it can't make a hill, you are told.
+[*][b]Ten ready-made coasters.[/b] One piece places the whole ride with its station, stair tower and supports. Each takes its idea from a real coaster.
+[*][b]Rail switches.[/b] The passing cart turns lights on or off. A timed switch goes off again after the seconds you type in.
+[*][b]Photo camera.[/b] Hang it on any coaster rail and the cart waits there for as long as you set.
+[*][b]Raised stations.[/b] Stair towers, landings, platform legs and railings. Scaffolding from Contraptions Workshop snaps on as well.
+[*][b]Rides.[/b] A 360° swing ship built from the hull of the USS Constitution, a carousel with Giddyup Buttercup horses, a drop tower you stack yourself, and three Ferris wheels. Companions and settlers nearby get on too.
+[*][b]Monorail.[/b] Two or more stations on one line. Call a car, choose the direction, and ride with up to three of your companions and Dogmeat.
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]Fallout 4 and the [b]Nuka-World[/b] DLC.
+[*]For the tilting camera and for companions and settlers as passengers: [url=https://www.nexusmods.com/fallout4/mods/42147]F4SE[/url] and [url=https://www.nexusmods.com/fallout4/mods/47327]Address Library for F4SE Plugins[/url], each in the version for your game. Without them you can still build and ride. The view then stays level and the other seats stay empty.
+[*]Optional: Contraptions Workshop DLC, for its scaffolding.
+[/list]
+
+[size=4][b]Game versions[/b][/size]
+All testing was done on game version [b]1.11.240[/b]. The plugin is also built for 1.10.984 and 1.10.163, but I haven't run it on those. If you play on one of them, please tell me how it goes.
+
+[size=4][b]Installation[/b][/size]
+Install the main file with your mod manager and enable [b]P1NCoaster.esp[/b]. It is ESL-flagged, so it doesn't take up a normal plugin slot. In workshop mode, open [b]Structures > Wasteland Coasters[/b]. The menu adds itself and doesn't overwrite the vanilla lists.
+
+[b]Korean[/b] is an optional file. Install it after the main file and let it overwrite the ESP. It needs a Korean font mod.
+
+[size=4][b]How to board[/b][/size]
+[list]
+[*][b]Roller coaster:[/b] use the cart at the platform.
+[*][b]Monorail:[/b] use the panel to call a car. When it has stopped, use the car.
+[*][b]Everything else:[/b] use the ticket machine.
+[/list]
+
+[size=4][b]How to build a coaster[/b][/size]
+[list=1]
+[*]Place a [b]Station[/b].
+[*]Snap track to its front end. A chain lift or a launch rail gives the cart its speed.
+[*]Add turns, drops and loops, and snap supports under the rails.
+[*]Leave workshop mode, look at any rail and press E to [b]connect to the station[/b].
+[*]Step up to the cart and press E.
+[/list]
+The pictures show this step by step, along with raised stations, switches, rides and the monorail. There is also a picture of every part.
+
+[size=4][b]Tips[/b][/size]
+[list]
+[*]Keep the whole track within about 100 m of the station. Rails farther away may not be loaded, and the track counts as broken there.
+[*]If no connection is found, turn the last piece toward the back of the station or move it a little farther away, then try again.
+[*]The station menu can remove the automatic track, so you can keep building where you left off.
+[*]A red switch turns off every yellow switch on the track. If it is wired up, it only turns off those on the same wires.
+[*]To change the seconds on a white switch, a photo camera or a Holding Brake, leave workshop mode and press E on it.
+[*]The drop tower takes up to eight sections between the base and the top.
+[/list]
+
+[size=4][b]Ready-made coasters[/b][/size]
+[list]
+[*][b]Small:[/b] Little Wizard, Figure Eight 1902, Switchback 1884
+[*][b]Medium:[/b] Mad Molerat, Double Dip, Twin Wolves
+[*][b]Large:[/b] Frost Dragon (after Draken, Gyeongju World), Commonwealth Twister (after Cyclone, Coney Island), Long Haul (after Magnum XL-200, Cedar Point), Radstorm Launch (after Storm Runner, Hersheypark)
+[/list]
+They are free interpretations, not copies. This mod has no connection to any real park or manufacturer.
+
+[size=4][b]Not fully tested yet[/b][/size]
+[list]
+[*]Loading a save in the middle of a monorail trip. Get off first to be safe. On coasters and rides this was tested and puts you back on your feet.
+[*]Game versions 1.10.984 and 1.10.163, as noted above.
+[*]Settlers don't work at the rides and there is no income from tickets. They come along when you start a ride.
+[/list]
+
+[size=4][b]Source code[/b][/size]
+[url=https://github.com/munument1/Fallout4-Amusement-Modding-Project]github.com/munument1/Fallout4-Amusement-Modding-Project[/url]
+It holds the track planner, the Papyrus scripts and the camera plugin. The plugin is GPL-3.0, and its source also comes with the main file.
+
+[size=4][b]Credits[/b][/size]
+[list]
+[*]Bethesda Game Studios: the models, textures and sounds of Fallout 4 and Nuka-World that many parts are built from.
+[*]The F4SE team, and the author of Address Library for F4SE Plugins.
+[*]The CommonLibF4 contributors (GPL-3.0 with the modding exception) and spdlog (MIT), used in the camera plugin.
+[*]Bryant-21 (Fusion Vehicles): the open-source vehicle plugin was a helpful reference when I was working out the first-person ride camera. No code from it is included.
+[*]Video music: "Main Theme" from OpenRCT2 by Allister Brimble, CC BY-SA 4.0. It is not part of the mod files.
+[/list]
+This mod was made with the help of AI tools, for code, modelling, some textures and text.
+
+[line]
+
+[size=5][b]한국어[/b][/size]
+
+정착지에 롤러코스터와 놀이기구, 모노레일을 직접 짓고 타는 모드입니다. 레일을 이어 붙인 뒤 작업장 모드를 닫고 레일을 보며 E 키를 누르세요. 정거장까지 돌아갈 길이 있으면 남은 레일이 저절로 이어지고 카트가 생깁니다. 시점은 레일을 따라 함께 기웁니다.
+
+[b]필요한 것[/b]
+[list]
+[*]폴아웃 4 본편과 누카월드 DLC
+[*]기우는 시점과 동료·정착민 탑승에는 F4SE와 Address Library가 필요합니다. 없어도 짓고 탈 수 있습니다. 대신 시점이 수평으로 유지되고 다른 좌석은 비어 있습니다.
+[*]비계를 연결하려면 콘트랩션 워크숍 DLC가 필요합니다.
+[/list]
+
+[b]설치[/b]
+본 파일을 먼저 설치하세요. 한국어 파일은 그다음에 설치해 ESP를 덮어쓰면 됩니다. 한글 글꼴 모드가 필요합니다. 부품은 작업장의 [b]구조물 > 황무지 롤러코스터[/b]에 있습니다.
+
+[b]타는 법[/b]
+[list]
+[*]롤러코스터: 승강장에 선 카트를 사용합니다.
+[*]모노레일: 조작판으로 객차를 부르고, 객차가 서면 객차를 사용합니다.
+[*]나머지 놀이기구: 매표기를 사용합니다.
+[/list]
+
+[b]게임 버전[/b]
+시험은 모두 1.11.240에서 했습니다. 플러그인은 1.10.984와 1.10.163도 지원하도록 만들었지만 그 버전에서는 아직 실행해 보지 못했습니다.

@@ -3,6 +3,7 @@ Scriptname P1NRCStation extends ObjectReference
 ; height and sends the cart round. Using any rail of an unfinished track builds the way from its open end to the station.
 ; The arithmetic of the completion is src/plan.py; keep the two alike.
 FormList Property Rails Auto Const
+Sound Property Power Auto Const
 Form Property CartForm Auto Const
 Form Property CarrierForm Auto Const
 Message Property MainMenu Auto Const
@@ -16,6 +17,7 @@ Message Property SayGood Auto Const
 Message Property SayWork Auto Const
 Keyword Property WorkshopItem Auto Const
 int Property StationIndex Auto Const
+Form Property StopForm Auto Const                  ; the box that holds the cart where it hangs
 
 Struct Leg
     float x
@@ -29,6 +31,7 @@ Struct Leg
     float rz
     float speed
     float ride
+    int noise                                      ; 0 rolling, 1 chain, 2 launch, 3 brakes
     float yaw
     bool flip
     float ox
@@ -38,6 +41,11 @@ Struct Leg
     bool turn
     float oyaw
     float olean
+    float cruise                                   ; speed at its end, and the length of the way (before the pace is applied)
+    float far
+    int raw                                        ; its number, not counting the halts
+    int wait                                       ; 1 + the place in the lists of the rail on which the cart stands still, or -1 - the place of the stop box
+    float rest                                     ; how long it stands there, in seconds
 EndStruct
 
 ; ---- shape tables, written by coaster_kit.py ----
@@ -73,10 +81,25 @@ int stall = -1
 float top = 0.0
 bool busy = false
 bool riding = false
+bool boarding = false
+bool cancelled = false
+bool leaving = false
+int watchdog = 0
+float watched = 0.0
+float safeX
+float safeY
+float safeZ
 bool closed = false
 P1NRCCart cart
 Actor carrier
 InputEnableLayer hold
+; ---- stop boxes on the track: where the cart halts, as leg and part of that leg
+ObjectReference[] halts
+int[] haltLeg
+float[] haltAt
+int haltCount = 0
+float haltMark = 0.0
+int raw = 0
 Actor rider
 ObjectReference[] added
 int addedCount = 0
@@ -95,16 +118,28 @@ Event OnActivate(ObjectReference akActor)
     endif
     int choice = MainMenu.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
     if choice == 0
-        Ride(akActor as Actor)
-    elseif choice == 1
         TakeBack()
-    elseif choice == 2
+    elseif choice == 1
         SayGood.Show(count, top / 70.0 * 3.6, 0, 0, 0, 0, 0, 0, 0)
     endif
 EndEvent
 
+; The cart was used
+Function BoardBy(Actor akWho)
+    if riding
+        return
+    elseif busy
+        SayBusy.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+        return
+    endif
+    Ride(akWho)
+EndFunction
+
 ; A rail was used (or the station itself). False when that rail does not belong to this station's track.
 bool Function Connect(ObjectReference akRail)
+    if closed
+        return false
+    endif
     if busy || riding
         SayBusy.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
         return true
@@ -155,13 +190,15 @@ Function Offer(bool abOn)
     int i = 1
     while i < count
         P1NRCRail r = piece[order[i]] as P1NRCRail
-        if r
+        if r && (!abOn || r.Track == self)
             if abOn
                 r.Track = None
             else
                 r.Track = self
             endif
-            r.BlockActivation(!abOn, !abOn)
+            if !r.AskTime                            ; the holding brake still lets its time be set
+                r.BlockActivation(!abOn, !abOn)
+            endif
         endif
         i += 1
     endwhile
@@ -169,15 +206,42 @@ EndFunction
 
 ; A rail was moved or scrapped.
 Function Opened(ObjectReference akRail)
-    if closed && !riding && piece.Find(akRail) >= 0
-        closed = false
+    if closed && akRail
+        int i = piece.Find(akRail)
+        if i >= 0 && used[i]
+            Invalidate()
+        endif
+    endif
+EndFunction
+
+Function Invalidate()
+    closed = false
+    if boarding || riding || leaving
+        AbortRide()
+    else
         Clean()
         Offer(true)
     endif
 EndFunction
 
+ObjectReference Function Destination()
+    int last = order[count - 1]
+    if kind[last] != StationIndex
+        return self
+    endif
+    ObjectReference dest = piece[last]
+    if !dest || dest.IsDeleted() || dest.IsDisabled()
+        return None
+    endif
+    if dest.GetPositionX() != atx[last] || dest.GetPositionY() != aty[last] || dest.GetPositionZ() != atz[last] || dest.GetAngleZ() != ath[last]
+        return None
+    endif
+    return dest
+EndFunction
+
 Function Clean()
     if cart
+        cart.Halt()
         cart.Disable(false)
         cart.Delete()
         cart = None
@@ -191,9 +255,17 @@ Function Park()
     float c = Math.cos(ath[0])
     if !cart
         cart = PlaceAtMe(CartForm, 1, true, false, false) as P1NRCCart
+        if !cart
+            return
+        endif
     endif
     cart.SetPosition(atx[0] + tx[t] * c + ty[t] * s, aty[0] - tx[t] * s + ty[t] * c, atz[0] + tz[t])
     cart.SetAngle(0.0, 0.0, Next(ath[0], 0.0))
+    if boarding
+        cart.Shut()
+    else
+        cart.Open(self)
+    endif
 EndFunction
 
 ; ---------------------------------------------------------------- reading the track
@@ -400,12 +472,266 @@ float Function Edge(float a, float b)
     return 2.0
 EndFunction
 
+; ---- stop boxes.  First the legs are worked out without them, then each box is given its place, then the legs once more with the halts in them.
+ObjectReference[] Function Boxes()
+    return FindAllReferencesOfType(StopForm, 14000.0)
+EndFunction
+
+; A number that changes when a box comes, goes or is moved
+float Function Mark(ObjectReference[] akBoxes)
+    float m = 0.0
+    int i = 0
+    while i < akBoxes.Length
+        if !akBoxes[i].IsDisabled()
+            m += 1000.0 + (akBoxes[i].GetPositionX() - atx[0]) + (akBoxes[i].GetPositionY() - aty[0]) * 3.0 + (akBoxes[i].GetPositionZ() - atz[0]) * 7.0
+        endif
+        i += 1
+    endwhile
+    return m
+EndFunction
+
+; Works the way out again when a stop box came, went or was moved.  False when the cart would not get away from it.
+bool Function Hung()
+    if haltMark == Mark(Boxes())
+        return true
+    endif
+    SayWork.Show(0, 0, 0, 0, 0, 0, 0, 0, 0)
+    Drive()
+    if stall >= 0
+        SayStall.Show(stall + 1, 0, 0, 0, 0, 0, 0, 0, 0)
+        haltMark = -1.0
+        return false
+    endif
+    return true
+EndFunction
+
+; told by a stop box in the workshop, so that the next ride does not have to wait
+Function Rehang()
+    if closed && !busy && !riding
+        busy = true
+        Hung()
+        busy = false
+    endif
+EndFunction
+
 Function Drive()
+    ObjectReference[] near = Boxes()
+    haltMark = Mark(near)
+    bool plain = haltCount == 0 && legs > 0 && closed      ; then the legs without halts are still there
+    haltCount = 0
+    if !plain
+        Run()
+    endif
+    if near.Length == 0 || legs > 256
+        return
+    endif
+    halts = new ObjectReference[16]
+    haltLeg = new int[16]
+    haltAt = new float[16]
+    int i = 0
+    while i < near.Length && haltCount < 16
+        if !near[i].IsDisabled()
+            Hang(near[i])
+        endif
+        i += 1
+    endwhile
+    if haltCount > 0
+        Run()
+        Slow()
+    endif
+EndFunction
+
+; the leg nearest to the box, no further than 130 away; not on the station's own rail
+Function Hang(ObjectReference akBox)
+    float sx = akBox.GetPositionX()
+    float sy = akBox.GetPositionY()
+    float sz = akBox.GetPositionZ()
+    int t = sfirst[StationIndex] + 1
+    float px = atx[0] + ty[t] * Math.sin(ath[0])
+    float py = aty[0] + ty[t] * Math.cos(ath[0])
+    float pz = atz[0] + tz[t]
+    float best = 16900.0
+    int at = -1
+    float part = 0.0
+    int j = 0
+    while j < legs
+        Leg g
+        if j < 128
+            g = legsA[j]
+        else
+            g = legsB[j - 128]
+        endif
+        float dx = g.x - px
+        float dy = g.y - py
+        float dz = g.z - pz
+        float n = dx * dx + dy * dy + dz * dz
+        if g.wait == 0 && n > 1.0
+            float u = ((sx - px) * dx + (sy - py) * dy + (sz - pz) * dz) / n
+            if u < 0.0
+                u = 0.0
+            elseif u > 1.0
+                u = 1.0
+            endif
+            dx = px + dx * u - sx
+            dy = py + dy * u - sy
+            dz = pz + dz * u - sz
+            n = dx * dx + dy * dy + dz * dz
+            if n < best
+                best = n
+                at = g.raw
+                part = u
+            endif
+        endif
+        px = g.x
+        py = g.y
+        pz = g.z
+        j += 1
+    endwhile
+    if at > 0
+        if part > 0.97
+            part = 0.97
+        elseif part < 0.03
+            part = 0.03
+        endif
+        halts[haltCount] = akBox
+        haltLeg[haltCount] = at
+        haltAt[haltCount] = part
+        haltCount += 1
+    endif
+EndFunction
+
+; The cart brakes before a halt instead of stopping dead: no leg may end faster than the next halt allows.
+Function Slow()
+    int i = legs - 1
+    float limit = -1.0
+    while i >= 0
+        Leg g
+        if i < 128
+            g = legsA[i]
+        else
+            g = legsB[i - 128]
+        endif
+        if g.wait < 0
+            limit = 40.0
+        elseif g.wait > 0
+            limit = -1.0
+        elseif g.wait == 0 && limit > 0.0
+            float start = Math.sqrt(limit * limit + 3000.0 * g.far)
+            Leg b
+            if i > 128
+                b = legsB[i - 129]
+            elseif i > 0
+                b = legsA[i - 1]
+            endif
+            float v0 = 180.0
+            if b && b.wait == 0
+                v0 = b.cruise
+            elseif b
+                v0 = 120.0
+            endif
+            if g.cruise > limit
+                g.cruise = limit
+            endif
+            bool free = v0 <= start
+            if !free
+                v0 = start
+            endif
+            float was = g.speed
+            g.speed = (v0 + g.cruise) * 0.5 * @PACE@
+            g.ride = g.ride * g.speed / was
+            g.noise = 3
+            if free
+                limit = -1.0
+            else
+                limit = start
+            endif
+        endif
+        i -= 1
+    endwhile
+EndFunction
+
+; puts the halts of this leg into the way: the part up to each box, the halt, and what is left.  p is where the leg begins.
+bool Function Halted(Leg g, float lx, float ly, float lz, float qx, float qy, float qz, float wax, float way_, float waz, float wyaw, float d)
+    float from = 0.0
+    bool any = false
+    while true
+        int b = -1
+        float u = 2.0
+        int i = 0
+        while i < haltCount
+            if haltLeg[i] == g.raw && haltAt[i] < u && (haltAt[i] > from || (!any && haltAt[i] >= from))
+                b = i
+                u = haltAt[i]
+            endif
+            i += 1
+        endwhile
+        if b < 0
+            if any
+                g.far = d * (1.0 - from)
+            endif
+            return any
+        endif
+        any = true
+        ; in three parts, each slower than the one before
+        int k = 1
+        while k <= 4
+            float f = from + (u - from) * 0.5
+            if k == 2
+                f = from + (u - from) * 0.8
+            elseif k >= 3
+                f = u
+            endif
+            Leg p = new Leg
+            p.x = lx + (g.x - lx) * f
+            p.y = ly + (g.y - ly) * f
+            p.z = lz + (g.z - lz) * f
+            p.rx = qx + (g.rx - qx) * f
+            p.ry = qy + (g.ry - qy) * f
+            p.rz = qz + (g.rz - qz) * f
+            p.ax = wax + (g.ax - wax) * f
+            p.ay = way_ + (g.ay - way_) * f
+            p.az = waz + (g.az - waz) * f
+            p.yaw = wyaw + (g.yaw - wyaw) * f
+            p.lean = g.lean
+            p.speed = g.speed
+            p.ride = g.ride
+            p.cruise = g.speed / @PACE@
+            p.noise = g.noise
+            p.raw = g.raw
+            if k == 1
+                p.far = d * (f - from)
+            elseif k == 2
+                p.far = d * (u - from) * 0.3
+            elseif k == 3
+                p.far = d * (u - from) * 0.2
+            else
+                ; the halt itself: a tiny way at a tiny speed
+                p.x += (g.x - lx) * 3.0 / d
+                p.y += (g.y - ly) * 3.0 / d
+                p.z += (g.z - lz) * 3.0 / d
+                p.rx += (g.x - lx) * 3.0 / d
+                p.ry += (g.y - ly) * 3.0 / d
+                p.rz += (g.z - lz) * 3.0 / d
+                p.wait = -1 - b
+                p.speed = 1.0
+                p.ride = 1.0
+                p.noise = 3
+            endif
+            Push(p)
+            k += 1
+        endwhile
+        from = u
+    endwhile
+    return any
+EndFunction
+
+Function Run()
     legsA = new Leg[128]
     legsB = new Leg[128]
     legs = 0
     stall = -1
     top = 0.0
+    raw = 0
     float v = 180.0
     float lx = 0.0
     float ly = 0.0
@@ -436,7 +762,7 @@ Function Drive()
         if n == count || (n > 0 && k == StationIndex)
             stop = 1                                 ; the cart stands in the middle of the station
         endif
-        if w != 3 && ez[k] == 0.0 && eh[k] == 0.0 && m < 5
+        if w != 3 && w != 5 && ez[k] == 0.0 && eh[k] == 0.0 && m < 5
             j = m
         endif
         bool rev = n < count && back[n]
@@ -518,6 +844,14 @@ Function Drive()
                     if e < 67600.0
                         e = 67600.0
                     endif
+                elseif w == 5
+                    ; a launch rail drives the cart on, up to its own top speed
+                    if e < 2250000.0
+                        e = e + 2200.0 * d
+                        if e > 2250000.0
+                            e = 2250000.0
+                        endif
+                    endif
                 elseif w == 4
                     e = e - 1100.0 * d
                     if e < 14400.0
@@ -536,11 +870,22 @@ Function Drive()
                     e = 3600.0
                 endif
                 float u = Math.sqrt(e)
-                g.speed = (u + v) * 0.5
+                g.speed = (u + v) * 0.5 * @PACE@
+                if w == 1
+                    g.noise = 1
+                elseif w == 5
+                    g.noise = 2
+                elseif w == 2 || w == 4 || (w == 3 && n > 0)
+                    g.noise = 3
+                endif
+                g.cruise = u
+                g.far = d
+                g.raw = raw
+                raw += 1
                 g.ride = g.speed * Math.sqrt((g.rx - qx) * (g.rx - qx) + (g.ry - qy) * (g.ry - qy) + (g.rz - qz) * (g.rz - qz)) / d
                 v = u
-                if u > top
-                    top = u
+                if u * @PACE@ > top
+                    top = u * @PACE@
                 endif
                 float kx = Edge(wax, g.ax)
                 float kz = Edge(waz, g.az)
@@ -578,6 +923,7 @@ Function Drive()
                         p1.yaw = wyaw + (g.yaw - wyaw) * k1
                         p1.lean = wlean + (g.lean - wlean) * k1
                         p1.speed = g.speed
+                        p1.noise = g.noise
                         p1.ride = g.ride
                         Push(p1)
                     endif
@@ -603,10 +949,32 @@ Function Drive()
                     g.oy = fay
                     g.oz = faz
                 endif
+                if haltCount > 0 && !g.flip && !g.turn
+                    if Halted(g, lx, ly, lz, qx, qy, qz, wax, way_, waz, wyaw, d)
+                        ; the box pushes the cart off again; then hill and launch rail do the rest
+                        float rest = 90000.0 - 2.0 * (686.7 * (z - lz) + 8.2 * d) * g.far / d
+                        if w == 1 && rest < 90000.0
+                            rest = 90000.0
+                        elseif w == 5
+                            rest += 2200.0 * g.far
+                        elseif rest < 3600.0
+                            if stall < 0
+                                stall = n
+                            endif
+                            rest = 3600.0
+                        endif
+                        v = Math.sqrt(rest)
+                        g.cruise = v
+                        float was = g.speed
+                        g.speed = (300.0 + v) * 0.5 * @PACE@
+                        g.ride = g.ride * g.speed / was
+                    endif
+                endif
                 Push(g)
                 if w == 4 && j == stop && legs < 256
-                    ; stand still for about three seconds: a tiny leg at a tiny speed
+                    ; stand still: a tiny leg at a tiny speed.  How long is asked from the rail before every ride (Pauses)
                     Leg p = new Leg
+                    p.wait = o + 1
                     p.x = g.x + fsin * 3.0
                     p.y = g.y + fcos * 3.0
                     p.z = g.z
@@ -619,6 +987,7 @@ Function Drive()
                     p.ry = g.ry + fcos * 3.0
                     p.rz = g.rz
                     p.speed = 1.0
+                    p.noise = 3
                     p.ride = 1.0
                     Push(p)
                 endif
@@ -644,12 +1013,31 @@ EndFunction
 
 ; ---------------------------------------------------------------- the ride
 Function Ride(Actor akRider)
+    if busy || !closed
+        return
+    endif
     busy = true
+    if !Destination() || !closed
+        Invalidate()
+        busy = false
+        return
+    endif
+    if !Hung()
+        busy = false
+        return
+    endif
+    cancelled = false
+    boarding = true
+    rider = akRider
+    RegisterForRemoteEvent(rider, "OnPlayerLoadGame")
     Park()
     int t = sfirst[StationIndex] + 1
     float h = ath[0]
     float x = atx[0] + ty[t] * Math.sin(h)
     float y = aty[0] + ty[t] * Math.cos(h)
+    safeX = atx[0] + 130.0 * Math.cos(h) + 256.0 * Math.sin(h)
+    safeY = aty[0] + 256.0 * Math.cos(h) - 130.0 * Math.sin(h)
+    safeZ = atz[0] + 20.0
     hold = InputEnableLayer.Create()
     hold.EnableMovement(false)
     hold.EnableFighting(false)
@@ -661,6 +1049,10 @@ Function Ride(Actor akRider)
     hold.EnableFastTravel(false)
     Game.ForceFirstPerson()
     carrier = PlaceAtMe(CarrierForm, 1, true, false, false) as Actor
+    if !carrier || !cart || cancelled
+        Leave(false)
+        return
+    endif
     carrier.EnableAI(false, false)
     carrier.SetPosition(x, y, atz[0] + @HEAD@)
     float first = Next(h, 0.0)
@@ -668,31 +1060,78 @@ Function Ride(Actor akRider)
         first = legsA[0].oyaw
     endif
     carrier.SetAngle(0.0, 0.0, first)
-    rider = akRider
     rider.SnapIntoInteraction(carrier as ObjectReference)
     int wait = 0
-    while rider.GetSitState() != 3 && wait < 40
+    while !cancelled && rider.GetSitState() != 3 && wait < 40
         Utility.Wait(0.2)
         wait += 1
     endwhile
-    if rider.GetSitState() != 3
-        Leave()
-        busy = false
+    if cancelled || rider.GetSitState() != 3
+        Leave(false)
         return
     endif
-    riding = true
+    if Power
+        Power.Play(self)
+    endif
     now = 0
+    Pauses()
     cart.Ready(self, legsA, legsB, legs)
+    if !Destination()
+        closed = false
+    endif
+    if cancelled || !closed
+        Leave(false)
+        return
+    endif
     P1NRCView.Follow(cart, 102.0, -40.0)      ; where the seated player's own eyes are on a level cart
     RegisterForRemoteEvent(cart, "OnTranslationAlmostComplete")
     RegisterForRemoteEvent(cart, "OnTranslationComplete")
-    cart.CallFunctionNoWait("Go", new Var[0])
-    Go()
+    RegisterForRemoteEvent(cart, "OnTranslationFailed")
+    riding = true
+    watchdog += 1
+    watched = 0.0
+    StartTimer(8.0, watchdog)
+    if !cancelled
+        cart.CallFunctionNoWait("Go", new Var[0])
+        Go()
+    endif
+    boarding = false
+    if cancelled
+        AbortRide()
+    endif
+EndFunction
+
+; The seconds the player set on every holding brake
+Function Pauses()
+    int i = 0
+    while i < legs
+        Leg g
+        if i < 128
+            g = legsA[i]
+        else
+            g = legsB[i - 128]
+        endif
+        if g.wait != 0
+            P1NRCTimed r
+            if g.wait > 0
+                r = piece[g.wait - 1] as P1NRCTimed
+            else
+                r = halts[-1 - g.wait] as P1NRCTimed
+            endif
+            if r && r.Seconds >= 1.0
+                g.rest = r.Seconds
+            else
+                g.rest = 3.0
+            endif
+            g.speed = 6.0                            ; the cart creeps 3 units and then stands; the time is kept by the cart (Rest)
+            g.ride = 6.0
+        endif
+        i += 1
+    endwhile
 EndFunction
 
 Function Go()
-    if now >= legs
-        Leave()
+    if !riding || cancelled || now >= legs
         return
     endif
     Leg g
@@ -714,6 +1153,9 @@ Function Go()
         endif
         carrier.TranslateTo(p.rx, p.ry, p.rz + 1.0, g.olean, 0.0, g.oyaw, 20000.0, 0.0)
         Utility.Wait(0.02)
+        if !riding
+            return
+        endif
         float d = Math.sqrt((g.rx - p.rx) * (g.rx - p.rx) + (g.ry - p.ry) * (g.ry - p.ry) + (g.rz - p.rz) * (g.rz - p.rz))
         ; arrive together with the cart, wherever it has got to meanwhile
         float cx = g.x - cart.GetPositionX()
@@ -730,13 +1172,31 @@ Function Go()
 EndFunction
 
 Event ObjectReference.OnTranslationAlmostComplete(ObjectReference akSender)
-    if riding && now < legs
+    if riding && akSender == cart && now < legs
+        if now > 0
+            Leg g
+            if now <= 128
+                g = legsA[now - 1]
+            else
+                g = legsB[now - 129]
+            endif
+            if g.wait != 0
+                return                               ; standing still: the cart tells when it goes on (Release)
+            endif
+        endif
         Go()
     endif
 EndEvent
 
+; The cart has stood long enough
+Function Release()
+    if riding && now < legs
+        Go()
+    endif
+EndFunction
+
 Event ObjectReference.OnTranslationComplete(ObjectReference akSender)
-    if riding && now >= legs
+    if riding && akSender == cart && now >= legs
         ; the arrival of the leg before may be told late: only the end of the track counts
         Leg g
         if legs <= 128
@@ -746,23 +1206,83 @@ Event ObjectReference.OnTranslationComplete(ObjectReference akSender)
         endif
         float dx = cart.GetPositionX() - g.x
         float dy = cart.GetPositionY() - g.y
-        if dx * dx + dy * dy < 400.0
-            Go()
+        float dz = cart.GetPositionZ() - g.z
+        if dx * dx + dy * dy + dz * dz < 400.0
+            Leave(true)
         endif
     endif
 EndEvent
 
-Function Leave()
+Event OnTimer(int aiTimerID)
+    if riding && aiTimerID == watchdog
+        ; a cart that has not moved at all since the last look is stuck
+        float w = cart.GetPositionX() + cart.GetPositionY() * 3.0 + cart.GetPositionZ() * 7.0
+        Leg g
+        if now > 0 && now <= 128
+            g = legsA[now - 1]
+        elseif now > 128
+            g = legsB[now - 129]
+        endif
+        if g && g.wait != 0
+            watched = 0.0                            ; it stands still because it is meant to
+            StartTimer(8.0, watchdog)
+        elseif w == watched
+            AbortRide()
+        else
+            watched = w
+            StartTimer(8.0, watchdog)
+        endif
+    endif
+EndEvent
+
+Event ObjectReference.OnTranslationFailed(ObjectReference akSender)
+    if riding && akSender == cart
+        AbortRide()
+    endif
+EndEvent
+
+Event Actor.OnPlayerLoadGame(Actor akSender)
+    AbortRide()
+EndEvent
+
+Function AbortRide()
+    cancelled = true
+    if riding && !boarding
+        Leave(false)
+    endif
+EndFunction
+
+Function Leave(bool arrived)
+    if leaving || (!boarding && !riding)
+        return
+    endif
+    leaving = true
+    boarding = false
+    bool moving = riding
+    riding = false
+    CancelTimer(watchdog)
+    UnregisterForRemoteEvent(rider, "OnPlayerLoadGame")
     P1NRCView.Release()
-    if riding
+    if moving && cart
         UnregisterForRemoteEvent(cart, "OnTranslationAlmostComplete")
         UnregisterForRemoteEvent(cart, "OnTranslationComplete")
+        UnregisterForRemoteEvent(cart, "OnTranslationFailed")
+    endif
+    if cart
+        if arrived
+            cart.Quiet()
+        else
+            cart.Halt()
+        endif
+    endif
+    if moving && carrier
         carrier.StopTranslation()
     endif
     if hold
         hold.Delete()
         hold = None
     endif
+    Game.FadeOutGame(true, true, 0.0, 0.2, true)
     if carrier && rider.GetSitState() != 0
         carrier.EnableAI(true, false)     ; a sleeping carrier does not let its passenger go
         int wait = 0
@@ -774,30 +1294,43 @@ Function Leave()
             wait += 1
         endwhile
     endif
-    float h = GetAngleZ()
-    rider.MoveTo(self, 130.0 * Math.cos(h) + 256.0 * Math.sin(h), 256.0 * Math.cos(h) - 130.0 * Math.sin(h), 20.0, false)
+    ObjectReference dest = self
+    if arrived && closed
+        dest = Destination()
+        if !dest
+            closed = false
+        endif
+    endif
+    if closed && dest && !dest.IsDeleted() && !dest.IsDisabled()
+        float h = dest.GetAngleZ()
+        rider.MoveTo(dest, 130.0 * Math.cos(h) + 256.0 * Math.sin(h), 256.0 * Math.cos(h) - 130.0 * Math.sin(h), 20.0, false)
+    else
+        rider.SetPosition(safeX, safeY, safeZ)
+    endif
+    Utility.Wait(0.3)
+    Game.FadeOutGame(false, true, 0.0, 0.5, false)
     if carrier
         carrier.Disable(false)
         carrier.Delete()
         carrier = None
     endif
-    if hold
-        hold.Delete()
-        hold = None
+    if !closed
+        Clean()
+        Offer(true)
+    elseif !arrived
+        Park()
+    elseif cart
+        cart.Open(self)
     endif
-    riding = false
+    leaving = false
     busy = false
 EndFunction
 
 Event OnWorkshopObjectDestroyed(ObjectReference akReference)
-    closed = false
-    Clean()
-    Offer(true)
+    Invalidate()
 EndEvent
 
 Event OnWorkshopObjectMoved(ObjectReference akReference)
-    closed = false
-    Clean()
-    Offer(true)
+    Invalidate()
 EndEvent
 @CLOSE@
