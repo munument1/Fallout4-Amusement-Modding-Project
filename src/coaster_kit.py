@@ -170,6 +170,12 @@ def support(raw,foot):
     raw=[('','P-WS-Origin',1.,0,0,0,0,0,-30.,1.),('WorkshopConnectPoints','P-P1NRC-Post',*quat(270),0,0,0,1.),('WorkshopConnectPoints','P-P1NRC-Pole-Dif',*quat(90),*foot,1.)]
     n.types+=['BSConnectPoint::Parents','NiNode'];n.b+=[u32(len(n.str)-2)+u32(len(raw))+b''.join(b''.join(u32(len(x))+x.encode() for x in v[:2])+S('<8f',*v[2:]) for v in raw),S('<iIiI',len(n.str)-1,0,-1,0xe)+S('<3f9ffiI',0,0,0,1,0,0,0,1,0,0,0,1,1.,-1,0)]
     n.b[0]=b[:4]+u32(e+1)+b[8:q]+u32(j)+b[q:q+64]+u32(w+1)+kids+u32(j+1);return n.write()
+# Happiness.  The game adds the sum of these to what the settlers feel (80 at most when they have everything) after dividing it by their number;
+# its largest bar gives 40.  Only what people ride carries it, so track, supports and tower sections do not pile it up.
+JOY={'station':100.,'ride_big_ferris':100.,'ride_ship':80.,'ride_coaster_wheel':80.,'ride_drop_base':80.,'ride_ferris':60.,'ride_carousel':60.,'mono_station':40.}
+def worth(k,health):
+    v=[(0x33d,1.),(0x337,health)]+([(0x129a8c,1.),(0x12722c,JOY[k])] if k in JOY else [])          # the third marks a thing the settlement counts
+    return 'PRPS',b''.join(S('<If',*q) for q in v)
 PIPE=['DLC04_RC_Support03','DLC04_RC_Support02','DLC04_RC_Support01'];BASE=240.      # how far a whole coaster's lowest rail stands above the ground: one floor of the stair tower, its first step in the earth
 def extra(R,g,rank,k,info):
     """Menu items that are not rails: the game's coaster supports and the finished coasters."""
@@ -178,7 +184,7 @@ def extra(R,g,rank,k,info):
         R['STAT'].append(rec('STAT',fid,[('EDID',z('P1NRC_'+k)),('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),('PRPS',S('<IfIf',0x33d,1.,0x337,3.)),('FULL',z(full)),('DNAM',bytes.fromhex('0000b442000000000000803f0000803f'))]))
     elif k in RIDES:
         i=list(RIDES).index(k);full,_,steel,wood,gear,concrete=RIDES[k];p=info['rides'][k];fid,view,co=ME+RIDE+i,ME+RIDEVIEW+i,ME+RIDECO+i;a,b=np.array(p['lo'],float),np.array(p['hi'],float);tr=icon(a,b);cost=[(q,c) for q,c in((STEEL,steel),(WOOD,wood),(GEAR,gear),(CONCRETE,concrete)) if c]
-        look=[('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(p.get('model',NAME+'\\'+k+'.nif'))),('MODT',S('<5I',4,0,0,0,0)),('PRPS',S('<IfIf',0x33d,1.,0x337,40. if 'seconds' in p else 4.))]
+        look=[('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(p.get('model',NAME+'\\'+k+'.nif'))),('MODT',S('<5I',4,0,0,0,0)),worth(k,40. if 'seconds' in p else 4.)]
         if 'seconds' in p:          # something to ride
             at=lambda q:ME+RIDE+list(RIDES).index(q);sec=p['seconds'];props=[('Seconds',sec if isinstance(sec,list) else [sec]),('SeatCount',(p['seats'],)),*CROWD,('SayBusy',said('SayBusy')),('BoothMenu',said('BoothMenu')),('BoothForm',ME+HANDLES['hold_booth' if 'booth' in p else 'ride_booth']),('BoothAt',[float(v) for v in p.get('booth',BIGBOOTH)])]+([('CarMenu',said('CarMenu'))] if k=='ride_coaster_wheel' else [])+([('GuestY',-28.),('GuestPose',(2,))] if k=='ride_carousel' else [])+([('Section',at('ride_drop_mid')),('Head',at('ride_drop_top')),('DropNoTop',ME+SAY+[q[0] for q in SAYS].index('DropNoTop'))] if 'drop' in k else [])+([('Course',p['course']),('SeatNode',p['node']),('SeatAt',[float(v) for v in p['at']]),('Garland',ME+GARLAND)] if 'node' in p else [])
             if 'node' in p:R['ACTI'].append(rec('ACTI',ME+GARLAND,[('EDID',z('P1NRC_BigLights')),look[0],('MODL',z(NAME+'\\ride_big_lights.nif')),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('FNAM',bytes(2))],0x100))
@@ -186,7 +192,7 @@ def extra(R,g,rank,k,info):
         else:R['STAT'].append(rec('STAT',fid,[('EDID',z('P1NRC_'+k)),*look,('FULL',z(full)),('DNAM',bytes.fromhex('0000b442000000000000803f0000803f'))]))
     elif k in MONOS:
         i=list(MONOS).index(k);full,_,steel,wood,gear,concrete=MONOS[k];p=info['monos'][k];fid,view,co=ME+MONO+i,ME+MONOVIEW+i,ME+MONOCO+i;a,b=np.array(p['lo'],float),np.array(p['hi'],float);tr=icon(a,b);cost=[(q,c) for q,c in((STEEL,steel),(WOOD,wood),(GEAR,gear),(CONCRETE,concrete)) if c]
-        look=[('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),('PRPS',S('<IfIf',0x33d,1.,0x337,20. if 'station' in k else 2.))]
+        look=[('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),worth(k,20. if 'station' in k else 2.)]
         if k=='mono_station':
             kinds=p['kinds'];props=[('Rails',ME+MONOLIST),('Long',[float(v[0]) for v in kinds]),('Bend',[float(v[1]) for v in kinds]),('Rise',[float(v[2]) for v in kinds]),('CarForm',ME+MONOCAR),('CarrierForm',ME+SEATMARK),*CROWD]+[(q,said(q)) for q in('MonoBoth','MonoLeft','MonoRight','MonoAlone','MonoCalled','MonoHere','MonoPass','SayBusy')]
             R['ACTI'].append(rec('ACTI',fid,[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCMono',props+hear(Panel='panel',DoorOpen='door_open',DoorClose='door_close'))),*look[:2],('FULL',z(full)),*look[2:],('PNAM',bytes(4)),('ATTX',z('Use the panel')),('FNAM',bytes(2))]));c=info['monos']['mono_car']
@@ -242,7 +248,7 @@ def plugin(info):
             hut=k=='station';hold=[('AskTime',said('AskHold')),*TIMED] if k=='hold' else [];say=lambda *w:[(q[0],ME+SAY+j) for j,q in enumerate(SAYS) if q[0] in COASTER and (q[0]=='SayLoose')==bool(w)]
             props=[('Rails',ME+RAILS),('CartForm',ME+CART),('CarrierForm',ME+SEATMARK),('WorkshopItem',0x54ba6),('StationIndex',(ORDER.index('station'),)),('StopForm',ME+WIRES+3)]+hear(Power='power')+say() if hut else [('StationForm',ME+PIECE['station']),('Shape',(i,))]+say(1)+hold
             R['ACTI'].append(rec('ACTI',ME+PIECE[k],[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCStation' if hut else 'P1NRCRail',props)),('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(ME+VIEW+i)),('FULL',z(K.P[k][0])),('MODL',z(path(k))),('MODT',S('<5I',4,0,0,0,0)),
-                ('PRPS',S('<IfIf',0x33d,1.,0x337,8.)),('PNAM',bytes(4))]+([] if hut else [('ATTX',z('Set the time' if k=='hold' else PROMPT[0]))])+[('FNAM',bytes(2))]))
+                worth(k,8.),('PNAM',bytes(4))]+([] if hut else [('ATTX',z('Set the time' if k=='hold' else PROMPT[0]))])+[('FNAM',bytes(2))]))
             cost=[(STEEL,max(1,round(6*n)))]+([(GEAR,{'lift':2,'boost':6}[K.P[k][7]])] if K.P[k][7] in('lift','boost') else [])
             R['COBJ'].append(rec('COBJ',ME+RECIPE+i,[('EDID',z('co_P1NRC_'+k)),('YNAM',u32(0x2b014)),('ZNAM',u32(0x2b015)),('FVPA',b''.join(S('<II',*c) for c in cheap(cost))),('DESC',b'\0'),('CNAM',u32(ME+PIECE[k])),('BNAM',u32(0x5a0c8)),('FNAM',u32(ME+MENUROOT+g+1)),('INTV',S('<HH',1,rank+1))]))
     R['RACE'].append(race())
@@ -289,7 +295,7 @@ def station_source():
     for k,v in dict(HEAD=HEAD,PACE=F.PACE,RISE1=round(e[2],4),RUN1=round(e[1],4)).items():s=s.replace('@'+k+'@',str(v))
     assert '@' not in s,s[s.index('@')-60:][:120];return s
 API={'Math':'sin cos asin acos atan sqrt abs Floor','FormList':'Find GetAt GetSize','Message':'Show','Keyword':'','Idle':'','Topic':'','ActorBase':'GetSex','Utility':'Wait RandomInt RandomFloat GetCurrentRealTime','Sound':'Play StopInstance SetInstanceVolume','ScriptObject':'GotoState GetState CallFunctionNoWait RegisterForRemoteEvent UnregisterForRemoteEvent StartTimer CancelTimer OnTimer RegisterForMenuOpenCloseEvent OnMenuOpenCloseEvent RegisterForDistanceGreaterThanEvent UnregisterForDistanceEvents OnDistanceGreaterThan',
- 'ObjectReference':'FindAllReferencesOfType IsDisabled IsDeleted GetBaseObject GetPositionX GetPositionY GetPositionZ GetAngleZ PlaceAtMe BlockActivation OnLoad OnWorkshopObjectMoved SetPosition SetAngle Disable Enable Delete MoveTo TranslateTo StopTranslation SetLinkedRef GetLinkedRef Activate OnWorkshopObjectPlaced OnActivate OnWorkshopObjectDestroyed PlayGamebryoAnimation OnTranslationAlmostComplete OnTranslationComplete OnTranslationFailed FindAllReferencesWithKeyword GetDistance PlayAnimation GetOpenState HasSharedPowerGrid Is3DLoaded OnUnload GetAngleX GetAngleY Say',
+ 'ObjectReference':'FindAllReferencesOfType IsDisabled IsDeleted GetBaseObject GetPositionX GetPositionY GetPositionZ GetAngleZ PlaceAtMe BlockActivation OnLoad OnWorkshopObjectMoved SetPosition SetAngle Disable Enable Delete MoveTo TranslateTo StopTranslation SetLinkedRef GetLinkedRef Activate OnWorkshopObjectPlaced OnActivate OnWorkshopObjectDestroyed PlayGamebryoAnimation OnTranslationAlmostComplete OnTranslationComplete OnTranslationFailed FindAllReferencesWithKeyword GetDistance PlayAnimation GetOpenState HasSharedPowerGrid Is3DLoaded OnUnload GetAngleX GetAngleY Say RecalculateResources',
  'Actor':'OnPlayerLoadGame PlayIdle SnapIntoInteraction GetSitState EnableAI SetRestrained IsDead IsInCombat IsPlayerTeammate EvaluatePackage SetLookAt ClearLookAt GetLeveledActorBase','Game':'ForceFirstPerson GetPlayer FadeOutGame','InputEnableLayer':'Create EnableMovement EnableFighting EnableCamSwitch EnableActivate EnableSneaking EnableVATS EnableFavorites EnableFastTravel Delete'}
 def scripts():
     import types

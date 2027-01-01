@@ -72,6 +72,9 @@ Function Build()
         endif
         i += 1
     endwhile
+    if shop
+        shop.RecalculateResources()          ; the station brings happiness: count it now, not on the next day
+    endif
     st.Connect(st as ObjectReference)
     Delete()
 EndFunction
