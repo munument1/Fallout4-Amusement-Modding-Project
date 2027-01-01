@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC, OUT = ROOT/'build/film', ROOT/'build/film-out'
 
 
-def cover(name, source, crop, right=False, k=1):
+def cover(name, source, crop, right=False, k=1, top='FALLOUT 4'):
     with Image.open(source) as raw:
         im = raw.convert('RGB').crop(crop).resize((round(1280*k),round(720*k)),Image.Resampling.LANCZOS)
     im = ImageEnhance.Color(im).enhance(1.2)
@@ -20,7 +20,7 @@ def cover(name, source, crop, right=False, k=1):
     d = ImageDraw.Draw(im)
     x = (1228 if right else 52)*k
     anchor = 'rt' if right else 'lt'
-    for line,pts,y,color in [('FALLOUT 4',38,372,'#fff5df'),
+    for line,pts,y,color in [(top,38,372,'#fff5df'),
                              ('WASTELAND',83,434,'#fff5df'),
                              ('COASTERS',98,536,'#ffbe52')]:
         face = 'arialbd.ttf' if pts==38 else 'georgiab.ttf'
@@ -40,6 +40,7 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     dragon = SRC/'chase-dragon'
     cover('A',dragon/'00545.png',(170,225,1290,855))
+    cover('showcase',SRC/'wheel-out/00200.png',(440,150,1920,982),True,top='RIDE SHOWCASE  |  FALLOUT 4')
     cover('nexus',dragon/'00545.png',(170,225,1290,855),k=1.5)
     launch = SRC/'chase-launch'
     meta = launch/'times.json'

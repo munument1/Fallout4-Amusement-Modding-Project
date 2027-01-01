@@ -313,6 +313,9 @@ Function FinishRide(int ticket)
     if hold
         Leave()
     endif
+    if !interrupted
+        Applaud()
+    endif
     Dismiss(self, None, 0.0, 0.0, 0.0)
     GotoState("")
 EndFunction

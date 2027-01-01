@@ -4,6 +4,7 @@ from pathlib import Path
 R=Path(__file__).resolve().parents[1]
 PEOPLE=[0x2f1e,0x79249,0x2740e]      # Piper, Cait, MacCready
 KEEP=__import__('os').environ.get('COASTER_KEEP','ship-out-0 ship-out-1 mono-call mono-in').split()      # shots that are good already
+COATS=__import__('os').environ.get('COASTER_COATS','').split()      # armour ids for the settlers, to see long clothes on the rides
 EXTRA=[int(v,16) for v in __import__('os').environ.get('COASTER_EXTRA','').split()]
 def add(S,g):
     globals().update({k:v for k,v in g.items() if k not in('R','add') and k[:2]!='__'})
@@ -15,6 +16,7 @@ def people(s,n,at,friends=0):
     L=[]
     for i in range(n+friends):
         r=s.call('world.place',form='00020593' if i<n else hex(PEOPLE[i-n]))['formId'][2:];s.move(r,[at[0]-560+150*i,at[1]-150*(i%2),at[2]],0);L.append(r);s.c(f'{r}.setlinkedref {W.WS} 54ba6' if i<n else r+'.setplayerteammate 1')
+        if i<n and COATS:c=COATS[i%len(COATS)];s.c(f'{r}.additem {c} 1');s.c(f'{r}.equipitem {c} 1')
     s.wait(150);return L
 def go(s,m,player,stand=None):
     """board, and a clock that starts with the ride's own movement"""

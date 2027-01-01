@@ -3,7 +3,7 @@ python publish.py <clone> <message file>"""
 import sys,shutil,hashlib,subprocess,tempfile,re
 from pathlib import Path
 R=Path(__file__).resolve().parent;C=Path(sys.argv[1]);URL='https://github.com/munument1/Fallout4-Amusement-Modding-Project.git'
-WANT=['*.md','publish.py','src/*','test/*.py','film/*.py','film/*.sh','film/*.txt','view-plugin/*','view-plugin/src/*','station-kit/*.py','station-kit/*.md','station-kit/*.ps1','station-kit/station_ports.json','station-kit/walk.json','station-kit/parts.json','rides-kit/*.py','rides-kit/*.md','rides-kit/model/*.py','rides-kit/ref/*','UPLOAD-YouTube/*.txt','UPLOAD-YouTube/Thumbnail.jpg','docs/*','nexus/*.py','nexus/*.bbcode','nexus/images/01-title.jpg']
+WANT=['*.md','publish.py','src/*','test/*.py','film/*.py','film/*.sh','film/*.txt','view-plugin/*','view-plugin/src/*','station-kit/*.py','station-kit/*.md','station-kit/*.ps1','station-kit/station_ports.json','station-kit/walk.json','station-kit/parts.json','rides-kit/*.py','rides-kit/*.md','rides-kit/model/*.py','rides-kit/ref/*','UPLOAD-YouTube/*.txt','UPLOAD-YouTube/Showcase/*.txt','film/vault_clear.json','UPLOAD-YouTube/Thumbnail.jpg','docs/*','nexus/*.py','nexus/*.bbcode','nexus/images/01-title.jpg']
 L=sorted({f for w in WANT for f in R.glob(w) if f.is_file()});sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest();bad=0
 for f in L:
     assert f.suffix.lower() not in('.nif','.ba2','.esp','.blend','.mp4','.dll'),f

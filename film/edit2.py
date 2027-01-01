@@ -23,7 +23,10 @@ else:
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-from cuts2 import CUTS
+# COASTER_CUTS=cuts3 renders the ride showcase instead of the introduction
+LIST = os.getenv('COASTER_CUTS') or 'cuts2'
+CUTS = __import__(LIST).CUTS
+NAME = {'cuts2':'WastelandCoasters','cuts3':'WastelandCoasters-Showcase'}[LIST]
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / 'build/film'
@@ -200,7 +203,8 @@ def main():
         cuts = [dict(c,bars=2) for c in cuts if c['cut'] in
                 ('set-dragon','high-build','set-wizard','chase-dragon','mono-call')]
     plan,total = timeline(cuts,args.skip_missing)
-    dst = OUT/'small' if args.size else OUT
+    dst = (OUT if LIST=='cuts2' else OUT/LIST)
+    dst = dst/'small' if args.size else dst
     if args.test:
         dst = dst/'test'
     dst.mkdir(parents=True,exist_ok=True)
@@ -213,11 +217,11 @@ def main():
     (dst/'chapters.txt').write_text('\n'.join(chapters)+'\n','utf8')
     mix,norm = soundtrack(plan,total,dst)
     size = (1280,720) if args.size else (1920,1080)
-    output = dst/'WastelandCoasters.mp4'
+    output = dst/(NAME+'.mp4')
     tmp = dst/'rendering.mp4'
     cmd = ffmpeg()+['-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','%dx%d'%size,
         '-r',str(FPS),'-i','-','-i',str(mix),'-af',norm,'-ar',str(SR),
-        '-c:v','libx264','-threads:v','4','-preset','veryfast' if args.size else 'medium',
+        '-c:v','libx264','-threads:v','10','-preset','veryfast' if args.size else 'fast',
         '-crf','23' if args.size else '17','-pix_fmt','yuv420p','-c:a','aac','-threads:a','1',
         '-b:a','192k','-movflags','+faststart',str(tmp)]
     with sp.Popen(cmd,stdin=sp.PIPE,creationflags=FLAGS) as pipe:

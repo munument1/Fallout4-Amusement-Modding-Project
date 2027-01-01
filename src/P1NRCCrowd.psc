@@ -6,6 +6,12 @@ Keyword Property Person Auto Const
 Keyword Property Hound Auto Const
 Keyword Property Settler Auto Const
 Idle Property SitDown Auto Const
+Idle Property CheerMan Auto Const
+Idle Property CheerWoman Auto Const
+Idle Property StandEasy Auto Const
+Topic Property Hurray Auto Const
+Sound Property Applause Auto Const
+Actor[] happy
 Actor[] guest
 ObjectReference[] onto
 String[] spot
@@ -30,6 +36,7 @@ Int Function Invite(int aiMost, bool abSettlers = true)
     shown = new Bool[16]
     guests = 0
     dog = None
+    happy = None
     if aiMost > 16
         aiMost = 16
     endif
@@ -161,6 +168,83 @@ Function Sit()
     if sits && dog && !Cancelled()
         dog.EnableAI(false, false)
     endif
+EndFunction
+
+; After a ride that ran to its end: the guests cheer like the crowd of the Combat Zone.  Call this just before Dismiss.
+Function Applaud()
+    if guests > 0
+        happy = new Actor[guests]
+        int i = 0
+        while i < guests
+            happy[i] = guest[i]
+            i += 1
+        endwhile
+        CallFunctionNoWait("Cheer", new Var[0])
+        Applause.Play(self)
+    endif
+EndFunction
+
+Function Cheer()
+    Actor[] all = happy
+    Bool[] loud = new Bool[all.Length]
+    Bool[] done = new Bool[all.Length]
+    Actor you = Game.GetPlayer()
+    float t = 0.0
+    int left = all.Length
+    while happy == all && left > 0 && t < 8.0
+        Utility.Wait(0.4)
+        t += 0.4
+        int i = 0
+        while happy == all && i < all.Length
+            Actor a = all[i]
+            if !done[i] && a.GetSitState() == 0
+                done[i] = true
+                left -= 1
+                if !a.IsDead() && !a.IsInCombat() && a.Is3DLoaded()
+                    a.SetLookAt(you, false)
+                    bool woman = a.GetLeveledActorBase().GetSex() == 1
+                    if woman
+                        a.PlayIdle(CheerWoman)
+                    else
+                        a.PlayIdle(CheerMan)
+                    endif
+                    if !a.IsPlayerTeammate()
+                        ; the rough voices know the crowd's shouts, the others keep quiet
+                        loud[i] = true
+                        a.Say(Hurray, None, false, None)
+                    endif
+                endif
+            endif
+            i += 1
+        endwhile
+    endwhile
+    if happy == all
+        Utility.Wait(3.0)
+        Shout(all, loud)
+        Utility.Wait(3.5)
+    endif
+    int k = 0
+    while k < all.Length
+        all[k].ClearLookAt()
+        if all[k].GetSitState() == 0 && !all[k].IsInCombat()
+            all[k].PlayIdle(StandEasy)
+            all[k].EvaluatePackage(false)
+        endif
+        k += 1
+    endwhile
+    if happy == all
+        happy = None
+    endif
+EndFunction
+
+Function Shout(Actor[] akAll, Bool[] abLoud)
+    int i = 0
+    while i < akAll.Length
+        if abLoud[i] && !akAll[i].IsInCombat()
+            akAll[i].Say(Hurray, None, false, None)
+        endif
+        i += 1
+    endwhile
 EndFunction
 
 ; Everybody gets up; with a goal they stand there.

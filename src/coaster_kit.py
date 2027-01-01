@@ -40,11 +40,15 @@ MONOS=dict(mono_straight=('Monorail Track','모노레일 선로',4,0,0,0),mono_h
 MONORAIL=list(MONOS)[:8]
 HANDLES={k:0xad0+i for i,k in enumerate(('hold_booth','hold_cart','hold_car','ride_booth'))};HANDLENAME=dict(hold_booth=('Ticket Machine','Ride'),hold_cart=('Coaster Cart','Board'),hold_car=('Monorail Car','Board'),ride_booth=('Ticket Machine','Ride'))          # what answers to the player
 WIRES,WIREVIEW,WIRECO,WIRELIST=0xac0,0xac4,0xac8,0xacc          # the switches that hang on rails
+MOST={0x1fabd:30,0x1fac2:10,0x5a0c4:10,0x1fab0:5}      # steel, wood, concrete, gears
+def cheap(cost):
+    """what the workshop asks: a quarter of the weight of the thing (gears a sixth), at least one and never more than a visit to one junkyard"""
+    return [(c,min(MOST.get(c,99),max(1,int(n/(6 if c==0x1fab0 else 4)+.5))) if c in MOST else n) for c,n in cost if n]
 hear=lambda **q:[(k,sounds.at(v,ME)) for k,v in q.items()]
 BIGBOOTH=(-660.,260.,90.)          # the ticket machine of the game's own wheel, beside its platform
 WHEEL=dict(Begin='wheel_start',Running='wheel',Ending='wheel_stop',Creak='creak_small')
 NOISE=dict(ride_ship=dict(Begin='power',Running='ride_a',Creak='creak'),ride_drop_base=dict(Begin='power',Running='motor',Creak='creak_small',Rush='rush'),ride_ferris=WHEEL,ride_big_ferris=WHEEL,ride_coaster_wheel=dict(WHEEL,Wheels='roll'),ride_carousel=dict(Begin='power',Running='ride_low',Music='waltz',Creak='creak_ride'))
-CROWD=[('Chair',0x32575),('Person',0x13794),('Hound',0x21ad0),('Settler',0x54ba6),('SitDown',0x157fff)]
+CROWD=[('Chair',0x32575),('Person',0x13794),('Hound',0x21ad0),('Settler',0x54ba6),('SitDown',0x157fff),('CheerMan',0x10ba3a),('CheerWoman',0x1f04bb),('StandEasy',0xe9855),('Hurray',0x11037d),('Applause',0x248d34)]
 GROUPS=[('Station','정거장',['station','platform','brake','hold']),('Stairs','계단',['deck_stairs','stairs_ground','stairs_u','stair_landing','deck_rail']),('Track','레일',['straight','half','right','left','wideright','wideleft']),('Hills','오르막과 내리막',['climbstart','climb','climbend','dropstart','drop','dropend','up64','down64','up128','down128']),
         ('Chain Lift','체인 리프트',['liftstart','lift','liftend']),('Launch','발사 레일',['boost','launchhalf','launchup','launchdown','launchdive','launchover','launchfall']),('Steep Drop','급강하',['divestart','dive','diveend','overstart','overend']),('Loops','루프',['loop']),('Fitting','맞춤 레일',['quarter','eighth','up32','down32']),
         ('Supports','지지대',['post0','post1','post2','post_ext_128','post_ext_256','post_ext_512','post_ext_wide_256','post_ext_wide_512','platform_post_128','platform_post_230','platform_post_256','platform_post_512']),('Small Coasters','소형 완성 코스',[k for k in F.B if F.B[k][3]=='S']),('Medium Coasters','중형 완성 코스',[k for k in F.B if F.B[k][3]=='M']),('Large Coasters','대형 완성 코스',[k for k in F.B if F.B[k][3]=='L']),('Rides','놀이기구',list(RIDES)),('Monorail','모노레일',['mono_station']+[k for k in MONOS if k!='mono_station'])]
@@ -201,7 +205,7 @@ def extra(R,g,rank,k,info):
         R['ACTI'].append(rec('ACTI',fid,[('EDID',z('P1NRC_Set_'+k)),('VMAD',vmad('P1NRCPrefab',props)),('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('FULL',z(F.B[k][0])),('MODL',z(NAME+'\\set_'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('FNAM',bytes(2))]))
         cost=[(STEEL,min(400,4*len(d['rails']))),(GEAR,min(40,2*sum(n[0][:4]=='lift' for n in d['rails'])))]
     R['TRNS'].append(rec('TRNS',view,[('EDID',z('P1NRC_View_'+k)),('DATA',tr)]))
-    R['COBJ'].append(rec('COBJ',co,[('EDID',z('co_P1NRC_'+k)),('YNAM',u32(0x2b014)),('ZNAM',u32(0x2b015)),('FVPA',b''.join(S('<II',*c) for c in cost)),('DESC',b'\0'),('CNAM',u32(fid)),('BNAM',u32(0x5a0c8)),('FNAM',u32(ME+MENUROOT+g+1)),('INTV',S('<HH',1,rank+1))]))
+    R['COBJ'].append(rec('COBJ',co,[('EDID',z('co_P1NRC_'+k)),('YNAM',u32(0x2b014)),('ZNAM',u32(0x2b015)),('FVPA',b''.join(S('<II',*c) for c in cheap(cost))),('DESC',b'\0'),('CNAM',u32(fid)),('BNAM',u32(0x5a0c8)),('FNAM',u32(ME+MENUROOT+g+1)),('INTV',S('<HH',1,rank+1))]))
 def carrier():
     """The game's vertibird body with every face hidden and its engine effects cut: the passenger seats live in this model."""
     A=BA2(V.DATA/'Fallout4 - Meshes.ba2');n=nif.Nif(A.get(next(q for q in A.names if q.lower()=='meshes\\actors\\vertibird\\characterassets\\vertbird.nif')))
@@ -240,7 +244,7 @@ def plugin(info):
             R['ACTI'].append(rec('ACTI',ME+PIECE[k],[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCStation' if hut else 'P1NRCRail',props)),('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(ME+VIEW+i)),('FULL',z(K.P[k][0])),('MODL',z(path(k))),('MODT',S('<5I',4,0,0,0,0)),
                 ('PRPS',S('<IfIf',0x33d,1.,0x337,8.)),('PNAM',bytes(4))]+([] if hut else [('ATTX',z('Set the time' if k=='hold' else PROMPT[0]))])+[('FNAM',bytes(2))]))
             cost=[(STEEL,max(1,round(6*n)))]+([(GEAR,{'lift':2,'boost':6}[K.P[k][7]])] if K.P[k][7] in('lift','boost') else [])
-            R['COBJ'].append(rec('COBJ',ME+RECIPE+i,[('EDID',z('co_P1NRC_'+k)),('YNAM',u32(0x2b014)),('ZNAM',u32(0x2b015)),('FVPA',b''.join(S('<II',*c) for c in cost)),('DESC',b'\0'),('CNAM',u32(ME+PIECE[k])),('BNAM',u32(0x5a0c8)),('FNAM',u32(ME+MENUROOT+g+1)),('INTV',S('<HH',1,rank+1))]))
+            R['COBJ'].append(rec('COBJ',ME+RECIPE+i,[('EDID',z('co_P1NRC_'+k)),('YNAM',u32(0x2b014)),('ZNAM',u32(0x2b015)),('FVPA',b''.join(S('<II',*c) for c in cheap(cost))),('DESC',b'\0'),('CNAM',u32(ME+PIECE[k])),('BNAM',u32(0x5a0c8)),('FNAM',u32(ME+MENUROOT+g+1)),('INTV',S('<HH',1,rank+1))]))
     R['RACE'].append(race())
     for k,(name,verb) in HANDLENAME.items():
         p=json.loads((RIDEOUT/(k+'.json')).read_text('utf8'));R['ACTI'].append(rec('ACTI',ME+HANDLES[k],[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCHandle',[])),('OBND',S('<6h',*[int(math.floor(v)) for v in p['lo']],*[int(math.ceil(v)) for v in p['hi']])),('FULL',z(name)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('ATTX',z(verb)),('FNAM',bytes(2))]))
@@ -284,9 +288,9 @@ def station_source():
     e=K.end('climbstart')[0];s=re.sub('@I:(\\w+)@',lambda m:str(ORDER.index(m[1])),s)
     for k,v in dict(HEAD=HEAD,PACE=F.PACE,RISE1=round(e[2],4),RUN1=round(e[1],4)).items():s=s.replace('@'+k+'@',str(v))
     assert '@' not in s,s[s.index('@')-60:][:120];return s
-API={'Math':'sin cos asin acos atan sqrt abs Floor','FormList':'Find GetAt GetSize','Message':'Show','Keyword':'','Idle':'','Utility':'Wait RandomInt RandomFloat GetCurrentRealTime','Sound':'Play StopInstance SetInstanceVolume','ScriptObject':'GotoState GetState CallFunctionNoWait RegisterForRemoteEvent UnregisterForRemoteEvent StartTimer CancelTimer OnTimer RegisterForMenuOpenCloseEvent OnMenuOpenCloseEvent RegisterForDistanceGreaterThanEvent UnregisterForDistanceEvents OnDistanceGreaterThan',
- 'ObjectReference':'FindAllReferencesOfType IsDisabled IsDeleted GetBaseObject GetPositionX GetPositionY GetPositionZ GetAngleZ PlaceAtMe BlockActivation OnLoad OnWorkshopObjectMoved SetPosition SetAngle Disable Enable Delete MoveTo TranslateTo StopTranslation SetLinkedRef GetLinkedRef Activate OnWorkshopObjectPlaced OnActivate OnWorkshopObjectDestroyed PlayGamebryoAnimation OnTranslationAlmostComplete OnTranslationComplete OnTranslationFailed FindAllReferencesWithKeyword GetDistance PlayAnimation GetOpenState HasSharedPowerGrid Is3DLoaded OnUnload GetAngleX GetAngleY',
- 'Actor':'OnPlayerLoadGame PlayIdle SnapIntoInteraction GetSitState EnableAI SetRestrained IsDead IsInCombat IsPlayerTeammate EvaluatePackage','Game':'ForceFirstPerson GetPlayer FadeOutGame','InputEnableLayer':'Create EnableMovement EnableFighting EnableCamSwitch EnableActivate EnableSneaking EnableVATS EnableFavorites EnableFastTravel Delete'}
+API={'Math':'sin cos asin acos atan sqrt abs Floor','FormList':'Find GetAt GetSize','Message':'Show','Keyword':'','Idle':'','Topic':'','ActorBase':'GetSex','Utility':'Wait RandomInt RandomFloat GetCurrentRealTime','Sound':'Play StopInstance SetInstanceVolume','ScriptObject':'GotoState GetState CallFunctionNoWait RegisterForRemoteEvent UnregisterForRemoteEvent StartTimer CancelTimer OnTimer RegisterForMenuOpenCloseEvent OnMenuOpenCloseEvent RegisterForDistanceGreaterThanEvent UnregisterForDistanceEvents OnDistanceGreaterThan',
+ 'ObjectReference':'FindAllReferencesOfType IsDisabled IsDeleted GetBaseObject GetPositionX GetPositionY GetPositionZ GetAngleZ PlaceAtMe BlockActivation OnLoad OnWorkshopObjectMoved SetPosition SetAngle Disable Enable Delete MoveTo TranslateTo StopTranslation SetLinkedRef GetLinkedRef Activate OnWorkshopObjectPlaced OnActivate OnWorkshopObjectDestroyed PlayGamebryoAnimation OnTranslationAlmostComplete OnTranslationComplete OnTranslationFailed FindAllReferencesWithKeyword GetDistance PlayAnimation GetOpenState HasSharedPowerGrid Is3DLoaded OnUnload GetAngleX GetAngleY Say',
+ 'Actor':'OnPlayerLoadGame PlayIdle SnapIntoInteraction GetSitState EnableAI SetRestrained IsDead IsInCombat IsPlayerTeammate EvaluatePackage SetLookAt ClearLookAt GetLeveledActorBase','Game':'ForceFirstPerson GetPlayer FadeOutGame','InputEnableLayer':'Create EnableMovement EnableFighting EnableCamSwitch EnableActivate EnableSneaking EnableVATS EnableFavorites EnableFastTravel Delete'}
 def scripts():
     import types
     src=(WORK/'p1n-workshop/src/compiler.py').read_text('utf8');a='("Game", "Debug")';assert src.count(a)==1

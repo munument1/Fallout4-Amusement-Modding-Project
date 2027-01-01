@@ -12,7 +12,7 @@
 // One file for the three flat releases: F4SE 0.7 and later reads this record, F4SE 0.6.23 (game 1.10.163) asks F4SEPlugin_Query.
 F4SE_EXPORT constinit auto F4SEPlugin_Version = [] {
 	F4SE::PluginVersionData v{};
-	v.PluginVersion({ 0, 4, 0, 0 });
+	v.PluginVersion({ 0, 5, 0, 0 });
 	v.PluginName("P1NCoasterView");
 	v.AuthorName("Party1noodle");
 	v.UsesAddressLibrary(true);
@@ -102,6 +102,7 @@ namespace
 		V                 at;
 		float             turn;
 		std::int32_t      pose;      // 0 sits as on a chair, 1 stands with the feet at the place, 2 sits astride
+		const void*       still{ nullptr };      // the body whose coat is at rest
 	};
 	std::vector<Guest> guests;
 	std::mutex         guard;
@@ -155,26 +156,79 @@ namespace
 		classes = n + 1;
 		REL::Relocation<std::uintptr_t>(table).write_vfunc(0x34, World);
 	}
-	// From a chair onto a horse: the thighs open and drop, everything below them follows.
+	// Point a bone at its child in the given direction of the seat, by the shortest turn.  Done again on a bone that already points there it does
+	// nothing: the game does not pose a far or slow body anew in every frame, and a turn added each time would fold its legs up backwards.
+	void Point(RE::NiAVObject* a_bone, RE::NiAVObject* a_child, const Frame& a_seat, const V& a_to)
+	{
+		const V     d = a_child->world.translate - a_bone->world.translate, t = Put(a_seat, a_to.x, a_to.y, a_to.z);
+		const float ld = std::sqrt(Dot(d, d)), lt = std::sqrt(Dot(t, t));
+		if (ld < 0.01f || lt < 0.01f) return;
+		const V     a{ d.x / ld, d.y / ld, d.z / ld }, b{ t.x / lt, t.y / lt, t.z / lt };
+		const float c = Dot(a, b);
+		if (c > 0.99999f || c < -0.999f) return;
+		const V     k{ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
+		const float q = 1.0f / (1.0f + c);
+		const auto  move = [&](const V& v) {
+			const float e = Dot(k, v) * q;
+			return V{ v.x * c + k.y * v.z - k.z * v.y + k.x * e, v.y * c + k.z * v.x - k.x * v.z + k.y * e, v.z * c + k.x * v.y - k.y * v.x + k.z * e };
+		};
+		const Frame w = From(a_bone->world.rotate), p = From(a_bone->parent->world.rotate);
+		const auto  in = [&](const V& v) { return V{ Dot(v, p.r), Dot(v, p.f), Dot(v, p.u) }; };
+		To(Frame{ in(move(w.r)), in(move(w.f)), in(move(w.u)) }, a_bone->local.rotate);
+		RE::NiUpdateData data{};
+		a_bone->Update(data);
+	}
+	// On a horse: the thighs point ahead, down and out to their side, the calves hang down along its flanks.
 	void Astride(RE::NiAVObject* a_body, const Frame& a_seat)
 	{
-		static const RE::BSFixedString name[2]{ "LLeg_Thigh", "RLeg_Thigh" };
-		constexpr float                open = 0.62f, down = 0.62f;
+		static const RE::BSFixedString name[2][3]{ { "LLeg_Thigh", "LLeg_Calf", "LLeg_Foot" }, { "RLeg_Thigh", "RLeg_Calf", "RLeg_Foot" } };
 		for (int i = 0; i < 2; ++i) {
-			auto* bone = a_body->GetObjectByName(name[i]);
-			if (!bone || !bone->parent) continue;
-			const float s = i ? 1.0f : -1.0f, so = std::sin(open) * s, co = std::cos(open), sd = std::sin(down), cd = std::cos(down);
-			const auto  move = [&](const V& v) {
-				const float x = Dot(v, a_seat.r), y = Dot(v, a_seat.f), z = Dot(v, a_seat.u);
-				const float y1 = y * cd + z * sd, z1 = z * cd - y * sd;                  // the knees go down
-				return Put(a_seat, x * co + y1 * so, y1 * co - x * so, z1);              // and out to their side
-			};
-			const Frame w = From(bone->world.rotate), p = From(bone->parent->world.rotate);
-			const auto  in = [&](const V& v) { return V{ Dot(v, p.r), Dot(v, p.f), Dot(v, p.u) }; };
-			To(Frame{ in(move(w.r)), in(move(w.f)), in(move(w.u)) }, bone->local.rotate);
-			RE::NiUpdateData data{};
-			bone->Update(data);
+			RE::NiAVObject* b[3]{};
+			for (int k = 0; k < 3; ++k) b[k] = a_body->GetObjectByName(name[i][k]);
+			if (!b[0] || !b[1] || !b[2] || !b[0]->parent || !b[1]->parent) continue;
+			const float s = i ? 1.0f : -1.0f;
+			Point(b[0], b[1], a_seat, { 0.473f * s, 0.662f, -0.581f });
+			Point(b[1], b[2], a_seat, { -0.22f * s, -0.36f, -0.91f });
 		}
+	}
+	// A coat is moved by the cloth physics, which would chase the body between where it sits and where it is drawn.  On a ride it keeps its folds.
+	void Cloth(RE::NiAVObject* a_object, RE::hclBSWorld* a_world, int& a_count)
+	{
+		static const auto table = REL::Relocation<std::uintptr_t>(RE::VTABLE::BSClothExtraData[0]).address();
+		if (!a_object) return;
+		if (a_object->extra)
+			for (auto* e : *a_object->extra)
+				if (e && *reinterpret_cast<std::uintptr_t*>(e) == table) {
+					static_cast<RE::BSClothExtraData*>(e)->SetWorld(a_world);
+					++a_count;
+				}
+		if (auto* n = a_object->IsNode())
+			for (auto& c : n->children) Cloth(c.get(), a_world, a_count);
+	}
+	std::vector<std::uint32_t> risen;      // those who got up: their coats move again.  Under guard, like the guests
+	// Only from the game's own frame, when no cloth is being worked out.
+	void Coats()
+	{
+		const std::scoped_lock l{ guard };
+		for (auto& g : guests) {
+			auto* who = RE::TESForm::GetFormByID<RE::Actor>(g.who);
+			auto* body = who ? who->Get3D() : nullptr;
+			if (!body || body == g.still) continue;
+			g.still = body;
+			int n = 0;
+			Cloth(body, nullptr, n);
+			if (n) F4SE::log::info("coat of {:08X} at rest, {}", g.who, n);
+		}
+		for (const auto id : risen) {
+			auto* who = RE::TESForm::GetFormByID<RE::Actor>(id);
+			auto* body = who ? who->Get3D() : nullptr;
+			auto* cell = who ? who->GetParentCell() : nullptr;
+			auto* world = cell ? cell->GetbhkWorld() : nullptr;
+			int   n = 0;
+			if (body && world) Cloth(body, world->clothWorld.get(), n);
+			if (n) F4SE::log::info("coat of {:08X} moves again, {}", id, n);
+		}
+		risen.clear();
 	}
 	// Turn a bone, and all below it, about the seat's own right axis; more than nothing lifts what hangs down to the front.
 	void Lift(RE::NiAVObject* a_bone, const Frame& a_seat, float a_angle)
@@ -308,6 +362,8 @@ namespace
 	{
 		const std::scoped_lock l{ guard };
 		F4SE::log::info("unseat, guests {}", guests.size());
+		for (auto& g : guests)
+			if (g.still && (!a_ride || g.ride == a_ride->GetFormID())) risen.push_back(g.who);
 		std::erase_if(guests, [&](const Guest& g) { return !a_ride || g.ride == a_ride->GetFormID(); });
 		ClearWishes();
 	}
@@ -330,6 +386,7 @@ namespace
 	Frame_t frame{ nullptr };
 	void OnFrame(void* a_object)
 	{
+		Coats();
 		Guests();
 		frame(a_object);
 	}
@@ -355,6 +412,7 @@ namespace
 			// neither the camera's nor the player's own update can be relied on for the passengers, so F4SE calls us once a frame
 			if (F4SE::TaskInterface::HasTaskPermanent())
 				F4SE::GetTaskInterface()->AddTaskPermanent([]() {
+					Coats();
 					Guests();
 				});
 			F4SE::log::info("view hooks in place, frame {}", F4SE::TaskInterface::HasTaskPermanent() ? "task" : frame ? "call" : "none");
@@ -363,6 +421,7 @@ namespace
 			cartID = 0;
 			const std::scoped_lock l{ guard };
 			guests.clear();
+			risen.clear();
 			ClearWishes();
 		}
 	}

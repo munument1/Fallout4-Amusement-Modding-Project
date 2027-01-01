@@ -1,0 +1,33 @@
+"""The cut list of the ride showcase: every ride from getting on to its best moment."""
+from cuts2 import shot
+
+CUTS = [
+    shot('ride-launch', 4, 'Ride Showcase', 'Front row', start=7.6, big=True),
+    shot('board-wizard', 5, 'Roller coasters: use the cart', 'Roller coasters', start=.6),
+    shot('ride-dragon', 13, 'Frost Dragon', 'Frost Dragon', start=12.7),
+    shot('chase-launch', 4, 'Radstorm Launch', 'Radstorm Launch'),
+    shot('ride-launch', 5, 'Launch rails'),
+    shot('chase-launch', 3, start=9.4),
+    shot('board-ship', 3, '360° Swing Ship: use the ticket machine', '360° Swing Ship', start=.4),
+    shot('ship-out-1', 2),
+    shot('ship-in-1', 4, start=1),
+    shot('ship-out-2', 3),
+    shot('board-carousel', 3, 'Carousel', 'Carousel', start=.4),
+    shot('carousel-in', 4, start=1),
+    shot('carousel-out-1', 3),
+    shot('board-drop_base', 3, 'Drop tower', 'Drop tower', start=.4),
+    shot('drop-out-1', 2, start=5),
+    shot('drop-in', 4, start=6.4),
+    shot('board-coaster_wheel', 3, 'Rolling car wheel', 'Ferris wheels', start=.4),
+    shot('wheel-in', 5, start=1),
+    shot('wheel-out', 3),
+    shot('board-big_ferris', 3, 'Ferris wheel', start=.4),
+    shot('board-big_ferris', 2, start=25),
+    shot('big-out', 3),
+    shot('vault-hall', 4, 'Monorail in Vault 88: call a car from the panel', 'Monorail in Vault 88', start=2.5),
+    shot('vault-call', 3, start=3),
+    shot('vault-in', 6, 'Three companions and Dogmeat come along', start=6),
+    shot('vault-low', 3),
+    shot('vault-along', 4, start=4),
+    shot('vault-balcony', 3, 'Wasteland Coasters', big=True),
+]

@@ -129,7 +129,7 @@ def coaster(s,key,kind,cuts):
         look[0]=None;stretch(s,clock,f'{kind}-{key}'+(f'-{i}' if i else ''),a,b,beside if kind=='chase' else None,.1,cart);clock.speed(1.)
 SCENES={}
 def run(x):
-    s=W.Shop(x,'film');s.boot();k=sys.argv[1];SCENES[k](s)
+    s=W.Shop(x,'film');k=sys.argv[1];k=='vault' or s.boot();SCENES[k](s)
 SCENES['high']=high
 SCENES['connect']=lambda s:M.connect(s)
 SCENES['sets']=lambda s:M.sets(s,sys.argv[2:] or list(F.B))
@@ -137,6 +137,8 @@ for _k,_v in dict(dragon=[(1.,99.)],launch=[(.0,99.)]).items():
     for _q in('chase','ride'):SCENES[f'{_q}-{_k}']=lambda s,k=_k,q=_q:coaster(s,k,q,[(a,min(b,F.load()[k]['sec']+1.5)) for a,b in CUT.get((q,k),[(.2,99.)])])
 CUT={('chase','launch'):[(.2,15.4)],('ride','launch'):[(.2,15.4)]}      # no longer than the film needs
 import rides_film;rides_film.add(SCENES,globals())
+import board_film;board_film.add(SCENES,globals())
+import vault_film;vault_film.spot=rides_film.spot;vault_film.add(SCENES,globals())
 if __name__=='__main__':
     L.run(run,size=(1920,1080))
     for q in JOBS:develop(*q)      # pictures from the recordings, once the game no longer needs the processor

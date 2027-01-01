@@ -18,13 +18,15 @@ The music is used whole. Our edit of this video is shared under the same licence
 
 This mod is unaffiliated with any real amusement park.
 
-0:00 Building your own track
-0:27 Ready-made coasters
-0:52 Frost Dragon
-1:18 Radstorm Launch and rail switches
-1:45 Swing ship and carousel
-2:09 Drop tower and Ferris wheels
-2:28 Monorail
+Chapters
+0:00 Front row
+0:19 Building your own track
+0:35 Ten ready-made coasters
+0:52 Frost Dragon and Radstorm Launch
+1:20 Rail switches
+1:26 Swing ship and carousel
+1:48 Drop tower and Ferris wheels
+2:09 Monorail in Vault 88
 
 한국어 설명
 수직 낙하와 루프를 원하는 자리에 놓고 레일을 자유롭게 이어 보세요. 작업장 모드에서 나온 뒤 레일을 보고 E 키를 누르면 정거장까지 돌아갈 길을 찾습니다. 길이 있으면 남은 레일이 자동으로 이어지고 정거장에 카트가 생깁니다.

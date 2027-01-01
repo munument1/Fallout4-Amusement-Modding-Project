@@ -5,8 +5,8 @@ from PIL import Image
 R=Path(__file__).resolve().parents[1];I=R/'nexus/images';V='1.0.0'
 # name: (title, recorded shot, picture counted as part of the shot)
 PHOTO={'02-photo-frost-dragon':('Frost Dragon, waiting at the brink','chase-dragon',.7),'03-photo-vertical-drop':('Looking straight down the drop','ride-dragon',.7),'04-photo-loop':('Upside down in the loop','ride-launch',.9),'05-photo-radstorm-launch':('Radstorm Launch','chase-launch',.3),
- '06-photo-double-dip':('Double Dip, placed in one go','set-rabbit',.7),'07-photo-swing-ship':('The swing ship','ship-out',.5),'08-photo-carousel':('Carousel at dusk','carousel-out',.5),'09-photo-nuka-wheel':('Nuka-World Ferris Wheel','big-out',.5),'10-photo-rolling-wheel':('Rolling Car Wheel','wheel-out',.9),
- '11-photo-rolling-car':('View from a rolling car','wheel-in',.35),'12-photo-drop-tower':('Drop tower with its ticket machine','drop-out',.25),'13-photo-monorail':('Monorail arriving at its station','mono-out',.75),'14-photo-monorail-inside':('Companions and Dogmeat on board','mono-in',.3),'15-photo-raised-station':('Raised station with stair tower','high-station',.9),'16-photo-switches':('The passing cart turns on the lights','switch-wide',.3)}
+ '06-photo-double-dip':('Double Dip, placed in one go','set-rabbit',.7),'07-photo-swing-ship':('The swing ship','ship-out',.5),'08-photo-carousel':('Settlers on the carousel','carousel-out-1',.77),'09-photo-nuka-wheel':('Nuka-World Ferris Wheel','big-out',.5),'10-photo-rolling-wheel':('Rolling Car Wheel','wheel-out',.9),
+ '11-photo-rolling-car':('View from a rolling car','wheel-in',.35),'12-photo-drop-tower':('Drop tower with its ticket machine','drop-out',.25),'13-photo-monorail':('Monorail arriving at its station','mono-out',.75),'14-photo-monorail-inside':('Companions and Dogmeat on board','mono-in',.25),'15-photo-raised-station':('Raised station with stair tower','high-station',.9),'16-photo-switches':('The passing cart turns on the lights','switch-wide',.3)}
 GUIDE={'20-guide-build-a-coaster':'How to build a roller coaster','21-guide-raised-station':'How to raise the station','22-guide-switches':'How to use switches and stops','23-guide-rides':'How to ride the rides','24-guide-monorail':'How to run a monorail','30-parts-station-and-stairs':'Parts: station and stairs','31-parts-track-and-hills':'Parts: track and hills',
  '32-parts-lift-launch-and-drops':'Parts: lift, launch, drops and loop','33-parts-switches':'Parts: switches and camera','34-parts-supports':'Parts: supports','35-parts-rides':'Parts: rides','36-parts-monorail':'Parts: monorail','37-ready-made-coasters':'Ready-made coasters'}
 SHIP=.3
@@ -65,7 +65,7 @@ def main():
 |---|---|---|
 """+'\n'.join(f'| {i+1} | {k}.jpg | {t} |' for i,(k,t) in enumerate(all))+f"""
 
-**영상**: {'유튜브 주소 '+tube+' 를 영상 칸에 넣어.' if tube else f'`{W}'+chr(92)+'UPLOAD-YouTube'+chr(92)+'지시서.md`대로 먼저 유튜브에 일부 공개로 올린 뒤, 그 주소를 영상 칸에 넣어. 아직 올리지 않았으면 비워 두고 알려.'}
+**영상**: {'유튜브 주소 '+tube+' 를 영상 칸에 넣어.' if tube else f'`{W}'+chr(92)+'UPLOAD-YouTube'+chr(92)+'지시서.md`대로 먼저 유튜브에 두 편을 일부 공개로 올린 뒤, 소개 영상, 쇼케이스 순서로 주소를 영상 칸에 넣어. 아직 올리지 않았으면 비워 두고 알려.'}
 
 보고할 것: 새 페이지 주소와 비공개 여부, 목록과 링크가 깨지지 않았는지, AI 표시, DLC와 요구 모드, 이미지 {len(all)}장의 순서와 대표 이미지, 비워 둔 칸, 지시서와 다르게 한 것.
 
@@ -92,7 +92,7 @@ def main():
 2. 로그인하지 않은 창에서 https://github.com/munument1/Fallout4-Amusement-Modding-Project 가 열리고 README가 보이는지 확인해.
 3. 넥서스 페이지에서 Publish를 눌러.
 4. 로그아웃한 창에서 넥서스 페이지, 파일 2개, 설명 속 GitHub 링크, 영상이 열리는지 확인해.
-5. 유튜브 영상 설명의 첫 문단 바로 아래에 `Download: `와 넥서스 주소를 한 줄로 넣고 저장해. 영상의 공개 상태는 내가 따로 말할 때만 바꿔.
+5. 유튜브 영상 두 편 설명의 첫 문단 바로 아래에 `Download: `와 넥서스 주소를 한 줄로 넣고 저장해. 영상의 공개 상태는 내가 따로 말할 때만 바꿔.
 
 보고할 것: 넥서스 주소, 저장소 공개 여부, 확인한 링크, 문제가 있던 것.
 """,'utf8');print(len(all),'pictures',*Z)
