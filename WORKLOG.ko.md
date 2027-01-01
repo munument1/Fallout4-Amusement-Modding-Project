@@ -8,6 +8,7 @@
 - **결과** — `build/film-out/cuts4/WastelandCoasters-AllRides.mp4`, 2분 47초, 1080p 30장, 475MB. 전체를 1.5초 간격으로 뽑아 확인했다. 8종 장면에는 음악만 있고 게임 소리가 없다.
 - **볼트 88 시점** — 객차 뒷좌석에서는 창틀이 화면을 가려 `film/vault_ride.py`의 카메라를 앞 창 바로 뒤로 옮겼다.
 - **볼트 88 일주 영상** — `film/vault_ride.py`로 나눠 찍은 다섯 구간을 `film/vault_finish.py`가 이어 붙이고 객차 소리를 깐다. 결과는 `build/film-out/vault/WastelandCoasters-Vault88.mp4`, 3분 7초, 1080p 30장, 961MB. 소리는 작은 순환선을 게임에서 찍을 때 녹음한 것을 반복한 것이다.
+- 두 영상은 유튜브에 따로 올린다. 제목·설명·썸네일은 `film/upload_extra.py`가 만든다. 플레이어에 챕터가 나오려면 구간마다 10초가 넘어야 해서 종합본은 짧은 놀이기구를 묶어 12개로 적었다. 업로드 지시서는 링크가 들어 있어 이 저장소에 두지 않는다.
 - **IN-GAME NOT TESTED** — 이 8종의 주행은 게임 화면이 아니다. 승객, 소리, 스크립트는 나오지 않는다.
 
 ---
