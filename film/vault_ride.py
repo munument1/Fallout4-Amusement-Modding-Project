@@ -11,7 +11,7 @@ import numpy as np
 sys.path[:0] = [str(Path(__file__).resolve().parent)]
 import vault_near as N, vault_shots as V, vault_tour as T
 SPEED, FPS = 260., 30            # the car's own speed
-SEAT = np.array([float(v) for v in os.environ.get('SEAT', '0,60,118').split(',')])   # eye in the car: right, ahead, up
+SEAT = np.array([float(v) for v in os.environ.get('SEAT', '0,100,126').split(',')])   # eye in the car: right, ahead, up
 
 
 def path():

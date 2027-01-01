@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 # COASTER_CUTS=cuts3 renders the ride showcase instead of the introduction
 LIST = os.getenv('COASTER_CUTS') or 'cuts2'
 CUTS = __import__(LIST).CUTS
-NAME = {'cuts2':'WastelandCoasters','cuts3':'WastelandCoasters-Showcase'}[LIST]
+NAME = {'cuts2':'WastelandCoasters','cuts3':'WastelandCoasters-Showcase','cuts4':'WastelandCoasters-AllRides'}[LIST]
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / 'build/film'
@@ -68,6 +68,15 @@ def song(path):
         g.writeframes(y.clip(-32768,32767).astype('<i2').tobytes())
 
 
+def clip(name):
+    """A shot filmed in Lightbox (film/coaster_runs.py) is a film of its own, 30 pictures a second -> its path and length"""
+    p = OUT/'runs'/(name+'.mp4')
+    if not p.is_file():
+        return None, 0
+    log = sp.run(ffmpeg()+['-i',str(p),'-map','0:v','-c','copy','-f','null','-'],stderr=sp.PIPE,check=True,creationflags=FLAGS).stderr.decode('utf8','replace')
+    return p, int(log[log.rindex('frame='):].split('=')[1].split()[0])
+
+
 def timeline(cuts, skip):
     plan, missing, grid = [], [], bars()
     k = 0
@@ -77,11 +86,12 @@ def timeline(cuts, skip):
         stop = grid[1] if last or k >= len(grid[0]) else grid[0][k]
         at, n = round(start*FPS), round(stop*FPS)-round(start*FPS)
         d = SRC/c['cut']
+        mp4, many = clip(c['cut'])
         try:
-            t = json.loads((d/'times.json').read_text('utf8'))['t']
+            t = [i/FPS for i in range(many)] if mp4 else json.loads((d/'times.json').read_text('utf8'))['t']
             t = [x-t[0] for x in t]
             files = {p.name for p in d.glob('*.png')}
-            if len(t)<2 or any(b<a for a,b in zip(t,t[1:])) or any(f'{i:05}.png' not in files for i in range(len(t))):
+            if len(t)<2 or any(b<a for a,b in zip(t,t[1:])) or not mp4 and any(f'{i:05}.png' not in files for i in range(len(t))):
                 raise ValueError('incomplete')
         except (OSError, ValueError, KeyError) as e:
             missing.append(c['cut'])
@@ -92,7 +102,7 @@ def timeline(cuts, skip):
             move = min(a, short)
             a -= move
             print(f"{c['cut']}: {short:.2f} s short, begins {move:.2f} s earlier", flush=True)
-        plan.append(dict(c, d=d, t=t, a=a, at=at, n=n))
+        plan.append(dict(c, mp4=mp4, d=d, t=t, a=a, at=at, n=n))
     print('bars wanted', k, 'of', len(grid[0]))
     if missing:
         print('Missing/incomplete:', ', '.join(dict.fromkeys(missing)), flush=True)
@@ -173,12 +183,17 @@ def frames(plan,total,size):
     for p in plan:
         print(p['cut'], p['at'], p['n'], flush=True)
         cap = caption(p,size)
+        film = p['mp4'] and sp.Popen(ffmpeg()+['-v','error','-ss','%.4f' % p['a'],'-i',str(p['mp4']),'-vf','scale=%d:%d' % size,'-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE,creationflags=FLAGS)
         for i in range(p['n']):
             t = p['a'] + i*p['rate']/FPS
             k = bisect.bisect_left(p['t'],t)
             if k and (k==len(p['t']) or t-p['t'][k-1] <= p['t'][k]-t):
                 k -= 1
-            image = picture(p['d']/f'{k:05}.png',size)
+            if film:          # its last picture stays when it is a frame short
+                raw = film.stdout.read(size[0]*size[1]*3)
+                image = still = Image.frombytes('RGB',size,raw) if len(raw) == size[0]*size[1]*3 else still
+            else:
+                image = picture(p['d']/f'{k:05}.png',size)
             alpha = min(1,(i+1)/6,(min(p['n'],165)-i)/8)
             if cap and alpha>0:
                 pos, layer = cap
@@ -190,6 +205,8 @@ def frames(plan,total,size):
             j = p['at']+i
             fade = min(1,(j+1)/12,(total-1-j)/27)
             yield Image.blend(black,image,fade) if fade<1 else image
+        if film:
+            film.stdout.close(); film.wait()
 
 
 def main():
@@ -221,8 +238,8 @@ def main():
     tmp = dst/'rendering.mp4'
     cmd = ffmpeg()+['-v','error','-f','rawvideo','-pix_fmt','rgb24','-s','%dx%d'%size,
         '-r',str(FPS),'-i','-','-i',str(mix),'-af',norm,'-ar',str(SR),
-        '-c:v','libx264','-threads:v','10','-preset','veryfast' if args.size else 'fast',
-        '-crf','23' if args.size else '17','-pix_fmt','yuv420p','-c:a','aac','-threads:a','1',
+        '-c:v','libx264','-threads:v','10','-preset','veryfast' if args.size or LIST=='cuts4' else 'fast',
+        '-crf','23' if args.size else '20' if LIST=='cuts4' else '17','-pix_fmt','yuv420p','-c:a','aac','-threads:a','1',
         '-b:a','192k','-movflags','+faststart',str(tmp)]
     with sp.Popen(cmd,stdin=sp.PIPE,creationflags=FLAGS) as pipe:
         for frame in frames(plan,total,size):
