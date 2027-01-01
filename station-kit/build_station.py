@@ -174,13 +174,28 @@ def ground():
     return p
 def post(L,w):
     p=Part(('platform_post' if w==16 else 'post_ext' if w==36 else 'post_ext_wide')+'_'+str(L))
-    p.pole(0,0,-L+.1,-.1,w,1 if w==16 else 0)
+    p.post_uv=[{} for _ in materials]
+    def cylinder(a,b,d,m):
+        # Unroll the wall once. End caps and bolts keep their planar UVs.
+        first=len(p.faces[m])
+        p.pole(0,0,a,b,d,m)
+        sides=len(p.faces[m])-first-2
+        # MetalRoofTrim01 has vents on its right half. Join the leg at its two
+        # matching vertical rails, and sample the plain rust strip for collars.
+        u0,span=(.125,.25) if m==1 and d==w else (0.,1.)
+        v0=.27 if m==1 and d!=w else a/128
+        v1=v0+(b-a)/128
+        for j in range(sides):
+            lo=u0+span*j/sides
+            hi=u0+span*(j+1)/sides
+            p.post_uv[m][first+j]=((lo,v0),(hi,v0),(hi,v1),(lo,v1))
+    cylinder(-L+.1,-.1,w,1 if w==16 else 0)
     for z in (-L,-8):
-        p.pole(0,0,z,z+8,w+7,0 if w==16 else 1)
+        cylinder(z,z+8,w+7,0 if w==16 else 1)
         for t in range(0,360,45):
             a=math.radians(t);r=w/2+2
             p.beam((r*math.cos(a),r*math.sin(a),z+4),((r+3)*math.cos(a),(r+3)*math.sin(a),z+4),3,m=1 if w==16 else 0,sides=6)
-    for z in range(-128,-L,-128):p.pole(0,0,z-3,z+3,w+3,0 if w==16 else 1)
+    for z in range(-128,-L,-128):cylinder(z-3,z+3,w+3,0 if w==16 else 1)
     p.solid(-w/2,w/2,-w/2,w/2,-L+3,-3)
     for z,d in [(0,Z),(-L,[0,0,-1])]:p.snap('Leg' if w==16 else 'Pole',(0,0,z),d)
     return p
@@ -261,7 +276,7 @@ def reframe(p):
     o,h=FRAME.get(p.name,((0,0,0),0));c,s={0:(1,0),90:(0,1),180:(-1,0)}[h];M=np.array([[c,-s,0],[s,c,0],[0,0,1.]]);f=lambda v:(np.asarray(v,float)-o)@M.T
     p.axis=M@[1.,0,0];p.faces=[[f(q) for q in m] for m in p.faces];p.hit=[f(q) for q in p.hit];p.walk=[f(q).tolist() for q in p.walk]
     p.ports=[port(q['name'][8:],[round(float(v),4) for v in f(q['pos'])],[int(round(v)) for v in M@q['direction']])|{} for q in p.ports];return p
-def mesh(faces,axis=np.array([1.,0,0]),wood=False):
+def mesh(faces,axis=np.array([1.,0,0]),wood=False,post_uv=None):
     data=[];tri=[];points=[]
     for i_,f in enumerate(faces):
         n=unit(np.cross(f[1]-f[0],f[2]-f[0]))
@@ -271,8 +286,10 @@ def mesh(faces,axis=np.array([1.,0,0]),wood=False):
         if wood:          # the grain runs along each board, and every board starts at its own place in the picture
             e=max((f[(j+1)%len(f)]-f[j] for j in range(len(f))),key=np.linalg.norm);t=unit(e);t=t*(1 if t.sum()>0 else -1);b=np.cross(n,t);size=300;off=np.random.default_rng(i_//6).uniform(0,1,2)
         start=len(data)
-        for v in f:
-            data.append(S('<4e2e',*v,t[0],v@t/size+off[0],v@b/size+off[1])+packvec(np.r_[n,t[1],b,t[2]]).tobytes())          # as in the game's own models: the first axis of the picture in the split slot
+        uv=post_uv.get(i_) if post_uv else None
+        for j,v in enumerate(f):
+            coord=uv[j] if uv else (v@t/size+off[0],v@b/size+off[1])
+            data.append(S('<4e2e',*v,t[0],*coord)+packvec(np.r_[n,t[1],b,t[2]]).tobytes())          # as in the game's own models: the first axis of the picture in the split slot
             points.append(v)
         tri.extend((start,start+i,start+i+1) for i in range(1,len(f)-1))
     return np.array(points),tri,b''.join(data)+np.array(tri,'<u2').tobytes()
@@ -280,7 +297,7 @@ def shapes(p,n,add,put,string,kids,verts):
     count=0
     for m,faces in enumerate(p.faces):
         if not faces:continue
-        v,tri,buf=mesh(faces,getattr(p,'axis',np.array([1.,0,0])),m==PLANK);verts.append(v);count+=len(tri)
+        v,tri,buf=mesh(faces,getattr(p,'axis',np.array([1.,0,0])),m==PLANK,p.post_uv[m] if hasattr(p,'post_uv') else None);verts.append(v);count+=len(tri)
         c=(v.min(0)+v.max(0))/2;rad=np.linalg.norm(v-c,axis=1).max()
         src=K.unpack(n.b[8])
         k=add('BSTriShape',b'');kids.append(k)

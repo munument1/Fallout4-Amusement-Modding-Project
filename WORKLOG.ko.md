@@ -1,5 +1,26 @@
 # 황무지 롤러코스터 작업 기록
 
+## 2027-01-01 · 1.0.0 지지대 곡면 UV 수정
+
+지지대 연장 3종, 굵은 지지대 연장 2종과 승강장 다리 4종에서 같은 얼룩이 둘레를 따라 12번씩 보였다. 각 옆면이 자기 접선 방향으로 텍스처의 같은 좁은 구간을 가져오고 있었다.
+
+`station-kit/build_station.py`에서 기둥과 고리마다 옆면의 순서에 따라 U 좌표를 이어 붙였다. 승강장 다리는 금속판의 세로 이음매 사이를 쓰고, 지지대 고리는 환기구가 없는 녹슨 띠를 쓴다. 끝판과 볼트는 원래 좌표를 유지했다.
+
+- **STATIC PASS** — 원본과 수정본의 영문 ZIP을 풀어 비교했다. Main BA2 150개 항목 중 9개 NIF에서만 차이가 났다. 원통 40개, 옆면 480개, 정점 1,920개의 UV만 변경됐다. 삼각형 4,640개, 충돌, 스냅, 재질, ESP, 텍스처, F4SE DLL과 플러그인 소스는 동일하다. 한국어 ESP에는 변경이 없다.
+- **렌더 확인** — 세 가지 굵기를 게임의 디퓨즈 텍스처로 앞뒤에서 확대해 비교했다. 같은 얼룩이 면마다 되풀이되던 현상이 사라졌다.
+- **IN-GAME NOT TESTED** — 이 수정 이후 게임을 실행하거나 영상을 다시 촬영하지 않았다.
+- **영문 ZIP** — 159,398,535바이트, SHA-256 `e0a752e01f159d0447cf063ca67d2568f6eaab84f79e3958962521bad4631eaf`.
+
+### 다시 검사하기
+
+수정 전 소스는 `04bd55cf24e28591a3127133619dec4141c9d2d8`의 `station-kit/build_station.py`다. 검사에는 두 ZIP과 각 커밋의 원본 바이트가 필요하다. 게임 파일과 배포 ZIP은 저장소에서 제외한다.
+
+- `test/support_uv/pack_uv.py`는 수정 전 영문 ZIP에 지정한 NIF만 교체하고 별도 경로에 저장한다.
+- `test/support_uv/verify_uv.py --original OLD.zip --staged NEW.zip --before OLD.py --after station-kit/build_station.py --report CHECK.json`을 Python 3.11 이상으로 실행하면 별도 빌드 없이 예상 UV와 모든 변경 바이트를 대조한다.
+- `test/support_uv/render_uv.py NEW_MESH_DIR --before OLD_MESH_DIR`로 근접 렌더를 만든다. 뒷면은 `--angle 188 --name rear`를 추가한다. 렌더에는 원본 게임과 Nuka-World의 텍스처, 인접 프로젝트의 NIF 및 BA2 도구가 필요하다.
+
+---
+
 2027-01-01 7차 · 승객 자세와 옷, 하차 뒤 환호, 제작비, 쇼케이스와 볼트 88
 
 ## 사용자 결정(7차)
