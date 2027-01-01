@@ -2,14 +2,14 @@
 
 ![Wasteland Coasters](nexus/images/01-title.jpg)
 
-A settlement mod for Fallout 4. Snap coaster track together in the workshop, connect it to the station with one key and ride it with a camera that tilts with the track. It also has ten ready-made coasters, a swing ship, a carousel, a drop tower, Ferris wheels, a monorail, and switches the passing cart sets off.
+A settlement mod for Fallout 4. Snap coaster track together in the workshop, connect it to the station with one key and ride it with a camera that tilts with the track. It also has ten ready-made coasters, a swing ship, a carousel, spinning teacups, a drop tower, Ferris wheels, a monorail, and switches the passing cart sets off.
 
 This repository holds the sources. The mod files go on Nexus Mods. 한국어 안내는 [README.ko.md](README.ko.md)에 있습니다.
 
 ## How it works
 
 - **Track planner.** `src/track.py`, `src/plan.py` and `src/prefabs.py` lay out the pieces and work out the speed along the track. `src/P1NRCClose.inc` does the same in the game and searches for the way back to the station.
-- **Ride.** The cart moves from point to point with `SplineTranslateTo`. `src/P1NRCStation.psc.in` is the station, `src/P1NRCCart.psc` the cart, `src/P1NRCRide.psc` the other rides and `src/P1NRCMono.psc` the monorail.
+- **Ride.** The cart moves from point to point with `SplineTranslateTo`. `src/P1NRCStation.psc.in` is the station, `src/P1NRCCart.psc` the cart, `src/P1NRCRide.psc` the other rides and `src/P1NRCMono.psc` the monorail. On the monorail the game's own view key switches between the seat and the front window.
 - **Camera.** `view-plugin` is an F4SE plugin that turns the first-person camera with the cart or the seat and draws companions and settlers in the other seats.
 - **Models.** `rides-kit` and `station-kit` hold the Blender scripts and the converters to NIF. Parts built from the game's own models are made on your machine from your installed game.
 
@@ -17,7 +17,7 @@ This repository holds the sources. The mod files go on Nexus Mods. 한국어 안
 |---|---|
 | `src` | Track design, plugin and NIF writers, Papyrus scripts, release packer |
 | `station-kit` | Platforms, stair towers, landings, legs |
-| `rides-kit` | Swing ship, drop tower, Ferris wheels, carousel, monorail, switches |
+| `rides-kit` | Swing ship, drop tower, Ferris wheels, carousel, teacups, monorail, switches |
 | `view-plugin` | F4SE camera plugin (CommonLibF4) |
 | `test` | Checks that run in a separate copy of the game |
 | `film`, `nexus` | Video editing, parts guide and page text |

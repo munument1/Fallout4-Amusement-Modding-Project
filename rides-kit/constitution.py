@@ -137,7 +137,7 @@ def build():
             out.append((('Bench_' if N is M else 'Rig_')+m,g,mat))
     tubes=SH.Mesh()
     for s in(-1,1):          # neon along the rail, broken at the way in
-        for a,b,c in((-400,-215,'red'),(-205,DOOR[0]-12,'gold'),(DOOR[1]+12,205,'blue'),(215,400,'pink')):NE.tube(tubes,[(x,s*(w_(x,250+float(rise(x)))+15),250+float(rise(x))) for x in np.linspace(a,b,12)],c,2.8,up=(0,0,1))
+        for a,b,c in((-400,-215,'red'),(-205,DOOR[0]-12,'gold'),(DOOR[1]+12,205,'blue'),(215,400,'pink')):NE.tube(tubes,[(x,s*(w_(x,250+float(rise(x)))+11),250+float(rise(x))) for x in np.linspace(a,b,12)],c,2.8,up=(0,0,1))
     m=[x for x in bulbs.m]
     LAMPS[:]=[bulbs,tubes]
     for t,mat in(('rust','tile_rust'),):

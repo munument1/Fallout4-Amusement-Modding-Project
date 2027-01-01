@@ -5,7 +5,7 @@ import bpy,sys,os,math,time
 sys.dont_write_bytecode=True;D=os.path.dirname(os.path.abspath(__file__));sys.path[:0]=[D,os.path.dirname(D)]
 import numpy as np
 import bake as B
-SPAN=dict(wood=300.,woodred=300.,woodcream=300.,red=300.,cream=300.,mustard=300.,black=240.,rust=240.,cloth=340.,gold=240.,concrete=400.,leather=200.)
+SPAN=dict(wood=300.,woodred=300.,woodcream=300.,red=300.,cream=300.,mustard=300.,vault=300.,black=240.,rust=240.,cloth=340.,gold=240.,concrete=400.,leather=200.)
 #   kind in the model -> repeating material
 TILE=dict(wood='wood',woody='wood',woodturn='wood',carved='woodred',rustred='rust',concretes='concrete',rubber='rust',black='black')
 BOAT=dict(red='woodred',cream='woodcream')          # the hull is painted planking, not sheet metal

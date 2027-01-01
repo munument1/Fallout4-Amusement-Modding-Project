@@ -17,10 +17,10 @@ if __name__=='__main__':
     for x in(-330,330):
         for y in(-1,1):m.light((x,y*200,D0+170),kind=106)
     for y in(-1,1):m.light((0,y*240,T.AXLE));m.light((0,y*200,D0+300))
-    C=(0,0,T.AXLE);wheel=[];m.dress('Wheel','cw_wheel',wheel,C);Z=Mesh();P,_=T.loop(60)
+    C=(0,0,T.AXLE);wheel=[];m.dress('Wheel','cw_wheel',wheel,C);Z=Mesh();P,_=T.loop(200);d=np.roll(P,-1,0)-np.roll(P,1,0);d/=np.linalg.norm(d,axis=1)[:,None];O=np.c_[-d[:,1],d[:,0]];O*=np.sign((O*(P-(T.IN+120,0))).sum(1)[0]);BEAM=(P+O*(20-8.5))[T.curve(P)]
     for s in(-1,1):
-        y=s*(T.RIM+12);N_.hoop(Z,T.R-4,y,('red','gold','green','blue')*4,5.,112,.01);N_.hoop(Z,T.R-110,y-s*2,('violet','pink')*4,4.,96,.01);N_.hoop(Z,120,y+s*12,('gold',),5.,28)
-        for i in range(T.N):q=T.turned2(i);N_.tube(Z,[(*(lambda v:(v[0],y-s*1,v[1]))(q@p),) for p in P*1.],N_.ROUND[i%6],4.,True)
+        y=s*T.RIM;N_.hoop(Z,T.R+1,y+s*3,('red','gold','green','blue')*4,4.,80,.01);N_.hoop(Z,T.R-106,y+s*2,('violet','pink')*4,3.6,80,.01);N_.hoop(Z,151,y+s*9,('gold',),4.,24)          # inner edges of both rims, edge of the hub
+        for i in range(T.N):q=T.turned2(i);N_.tube(Z,[(*(lambda v:(v[0],y+s*4,v[1]))(q@p),) for p in BEAM],N_.ROUND[i%6],3.6,True)          # along the beam round the cars that roll
     N_.put(m,'WheelNeon',Z,made(T.wheel_lamps),wheel,move=C);t,a,cars=T.run();A=float(t[-1]);tr={'CW_Wheel':dict(axis='Y',turn=(t,a))}
     for i,p in enumerate(T.PIVOTS):
         k=[];m.dress(f'Fixed{i}','cw_fixed',k,np.array(p)+C)

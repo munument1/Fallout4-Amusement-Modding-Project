@@ -5,15 +5,16 @@ R=Path(__file__).resolve().parents[1];sys.path[:0]=[str(R/'src'),str(R/'rides-ki
 import numpy as np,export as E
 from PIL import Image
 Q=E.Q;O=R/'build/guide';S=struct.unpack_from;mats={};ROWS=set()
+SHAPE=('BSTriShape','BSMeshLODTriShape')
 def dump(f):
     n=Q.nif.Nif(f.read_bytes());up={};M={}
     for i,(t,x) in enumerate(zip(n.types,n.b)):
-        if t in('NiNode','BSFadeNode','BSTriShape'):
+        if t in('NiNode','BSFadeNode',*SHAPE):
             p=16+4*S('<I',x,4)[0];M[i]=(np.array(S('<3f',x,p)),np.array(S('<9f',x,p+12)).reshape(3,3),S('<f',x,p+48)[0])
-            if t!='BSTriShape':c=p+56;up.update({k:i for k in S(f'<{S("<I",x,c)[0]}i',x,c+4)})
+            if t not in SHAPE:c=p+56;up.update({k:i for k in S(f'<{S("<I",x,c)[0]}i',x,c+4)})
     o={}
     for i,(t,x) in enumerate(zip(n.types,n.b)):
-        if t!='BSTriShape':continue
+        if t not in SHAPE:continue
         c=16+4*S('<I',x,4)[0]+56;ds,nt,nv=S('<QIH',x,c+28);w=(ds&15)*4
         if not nt:continue
         b=np.frombuffer(x,'u1',nv*w,c+46).reshape(nv,w);full=ds>>54&1;v=b[:,:12 if full else 6].copy().view('<f4' if full else '<f2').astype(float);uo=(ds>>8&15)*4;uv=b[:,uo:uo+4].copy().view('<f2').astype(float);tr=np.frombuffer(x,'<u2',nt*3,c+46+nv*w).astype(int);k=i

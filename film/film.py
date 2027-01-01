@@ -5,7 +5,7 @@ sys.dont_write_bytecode=True
 from pathlib import Path
 R=Path(__file__).resolve().parents[1];sys.path[:0]=[str(R/'test'),str(R/'src')]
 import lab as L,workshop as W,coaster_kit as B,prefabs as F,pieces as K,plan as N,numpy as np
-OUT=R/'build/film';UP=dict(S=300.,M=300.,L=300.)
+OUT=R/'build'/__import__('os').environ.get('COASTER_OUT','film');UP=dict(S=300.,M=300.,L=300.)
 class Reel:
     """Pictures of one cut with the moment (in game seconds) each was taken."""
     def __init__(r,x,name,slow=1.):

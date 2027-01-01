@@ -8,9 +8,9 @@ COATS=__import__('os').environ.get('COASTER_COATS','').split()      # armour ids
 EXTRA=[int(v,16) for v in __import__('os').environ.get('COASTER_EXTRA','').split()]
 def add(S,g):
     globals().update({k:v for k,v in g.items() if k not in('R','add') and k[:2]!='__'})
-    for k,f in dict(ship=ship,carousel=carousel,drop=drop,big=big,wheel=wheel,mono=mono,switch=switch).items():
+    for k,f in dict(ship=ship,carousel=carousel,teacups=teacups,ferris=ferris,drop=drop,big=big,wheel=wheel,mono=mono,switch=switch).items():
         S[k]=f
-        if k in('ship','carousel','drop','big','wheel'):S[k+'-in']=lambda s,f=f:f(s,True)
+        if k in('ship','carousel','teacups','drop','big','wheel'):S[k+'-in']=lambda s,f=f:f(s,True)
 def ride(s,key,z=0.):base(s);return place(s,s.base+B.RIDE+list(B.RIDES).index(key),[0,0,z])
 def people(s,n,at,friends=0):
     L=[]
@@ -39,6 +39,10 @@ def ship(s,inside=False):
     m=ride(s,'ride_ship');shots(s,m,'ship','ride_ship',(20,420,60,180),inside,[(2.5,7.3,orbit(s,-72,1.2,900,300,300)),(12.,16.8,orbit(s,-122,1.5,1950,620,560)),(24.,30.2,orbit(s,-128,1.5,2700,900,800))],[(9.,13.8,None),(25.,32.2,None)],night=19.3 if not inside else 18.2)
 def carousel(s,inside=False):
     m=ride(s,'ride_carousel');shots(s,m,'carousel','ride_carousel',(0,-760,60,0),inside,[(10.,14.8,orbit(s,-80,-.6,1500,330,270)),(18.,22.8,orbit(s,-90,.4,800,240,190)),(30.,34.8,orbit(s,-150,1.6,1650,420,260))],[(14.,21.6,None)],night=19.2 if not inside else 17.6)
+def teacups(s,inside=False):
+    m=ride(s,'ride_teacups');shots(s,m,'teacups','ride_teacups',(0,-1000,60,0),inside,[(12.,14.8,orbit(s,-75,-.6,2000,560,230)),(20.,24.8,orbit(s,-82,.4,1150,420,90)),(34.,36.8,orbit(s,-125,1.,2100,760,200))],[(16.,23.6,None)],crowd=9,at=(0,-1120,60),night=19.2 if not inside else 17.6)
+def ferris(s,inside=False):
+    m=ride(s,'ride_ferris');shots(s,m,'ferris','ride_ferris',(0,-480,60,0),False,[(8.,9.8,orbit(s,-70,1,1500,420,440)),(14.,15.8,orbit(s,-112,1,1100,300,420))],[],crowd=5,night=19.2)
 def tower(s):
     m=ride(s,'ride_drop_base');k=list(B.RIDES)
     for i in range(1,4):place(s,s.base+B.RIDE+k.index('ride_drop_mid'),[0,0,62+256.*i])

@@ -68,16 +68,21 @@ def shine(m,tent,turn):
     P=np.concatenate([g[0] for g in tent.values()]);R_=np.hypot(P[:,0],P[:,1]).max();top=P[:,2].max();low=P[:,2].min();Z,Y,L=Mesh(),Mesh(),Mesh();six=N_.ROUND;up=(0,0,1)
     def hoop(M,r,z,c,w,e=8):
         for i,q in enumerate(c):N_.tube(M,[(r*math.cos(t),r*math.sin(t),z) for t in np.linspace((i+.01)*math.tau/len(c),(i+.99)*math.tau/len(c),e+1)],q,w,up=up)
-    hoop(Z,R_+5,low+3,six*2,3.8);hoop(Z,R_+4,336.,('gold','red')*6,3.8)          # above and below the letters
+    band={w:{n.rsplit('_',1)[1]:[big(g)[0][q] for q in N_.pieces(g[0])] for n,_,_,g in vanilla.read('dlc04ridecarousel01'+w) if n[-2:]!='_4'} for w in('base','spin')};wide=lambda k,w,r,z0,z1:[q for q in band[k][w] if r<np.hypot(*q[:,:2].T).max()<r+20 and z0<N_.middle(q)[2]<z1]
+    hoop(Z,R_+2.5,top-206,six*2,3.8)          # the upper edge of the scallops
+    lower=min(wide('base','11',535,300,400),key=lambda q:q[:,2].mean());N_.along(Z,N_.edge(lower,N_.low),('gold','red')*6,3.8)          # the hoop under the letters
     rib=lambda a,t,h:(lambda r:np.array([r*math.cos(a),r*math.sin(a),top-205*(1-t**1.12)-9*math.sin(math.pi*t)**.8+h]))(R_*(1-t)+30*t)
     for i in range(24):
         a=i*math.tau/24
-        if i%2:N_.tube(Z,[rib(a,t,6) for t in np.linspace(.03,.94,8)],six[i//2%6],3.2,up=up)
+        if i%2:N_.tube(Z,[rib(a,t,4) for t in np.linspace(.03,.94,8)],six[i//2%6],3.2,up=up)
         else:
-            for t in np.linspace(.06,.9,8):small(L,rib(a,t,4),(0,0,1.),1.2)
-    hoop(Y,569.,44.,('blue','violet','pink')*4,3.4)          # the edge of the floor turns with the horses
-    for i in range(12):a=(i+.5)*math.tau/12;N_.tube(Y,[(190*math.cos(a),190*math.sin(a),z) for z in(70.,330.)],six[i%6],3.,up=(1,0,0))
-    hoop(Y,500.,346.,('pink','gold','green','blue')*3,3.)          # under the roof, over the outer horses
+            for t in np.linspace(.06,.9,8):small(L,rib(a,t,0),(0,0,1.),1.2)
+    N_.along(Y,N_.edge(wide('spin','11',555,0,40)[0],lambda r,z:np.where(r>r.max()-4,z,-1e9)),('blue','violet','pink')*4,3.4)          # the edge of the floor turns with the horses
+    ray=outside(np.concatenate([big(g)[0] for n,_,_,g in vanilla.read('dlc04ridecarousel01spin') if n[-3:] in('_11','_21') or n[-2:]=='_7']))
+    def drum(a,z):          # braces that cross the view do not count
+        return next((r for b in(0,.04,-.04,.09,-.09,.14,-.14) for r in[ray(a+b,z)] if r and r<190),176.)
+    for i in range(12):a=(i+.5)*math.tau/12;N_.tube(Y,[((drum(a,z)+2)*math.cos(a),(drum(a,z)+2)*math.sin(a),z) for z in(74.,110.,150.,200.,250.,290.,322.)],six[i%6],3.,up=(1,0,0))
+    N_.along(Y,N_.edge(wide('spin','7',405,340,365)[0],lambda r,z:r-z*.01),('pink','gold','green','blue')*3,3.)          # the wheel under the roof, over the horses
     N_.put(m,'Neon',Z,L);N_.put(m,'FloorNeon',Y,None,turn)
     for i in range(4):a=(i+.5)*math.tau/4;m.light((640*math.cos(a),640*math.sin(a),430),None,106)
 if __name__=='__main__':

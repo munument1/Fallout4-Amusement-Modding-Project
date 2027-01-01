@@ -19,6 +19,27 @@ def hoop(M,r,y,colours,w=3.,n=64,gap=.0,turn=0.):
     """a circle about y, in as many pieces as there are colours"""
     k=len(colours);m=max(2,n//k)
     for i,c in enumerate(colours):a=turn+(i+gap)*math.tau/k;b=turn+(i+1-gap)*math.tau/k;tube(M,[(r*math.cos(q),y,r*math.sin(q)) for q in np.linspace(a,b,m+1)],c,w)
+def pieces(P):
+    """the separate parts of a shape given corner by corner"""
+    _,w=np.unique(P.round(1),axis=0,return_inverse=True);w=w.ravel();p=np.arange(w.max()+1)
+    def f(a):
+        while p[a]!=a:p[a]=p[p[a]];a=p[a]
+        return a
+    for a,b,c in w.reshape(-1,3):x=f(a);p[f(b)]=x;p[f(c)]=x
+    r=np.array([f(a) for a in w]);return [r==k for k in np.unique(r)]
+def middle(P):return (P.min(0)+P.max(0))/2
+def low(r,z):return np.where(r>r.max()-4,-z,-1e9)          # the lowest corner on the outside
+def edge(P,pick,out=2.,lift=0.):
+    """the corners of a hoop of the model itself, one for every direction: pick(how far out, how high) says which.  The game's hoops hang a little askew,
+    so a true circle would stand off them"""
+    c=middle(P);r=np.hypot(P[:,0]-c[0],P[:,1]-c[1]);k=(np.arctan2(P[:,1]-c[1],P[:,0]-c[0])/math.radians(1.5)).round();k[k==-120]=120;far=r>.9*r.max();o=[]
+    for b in np.unique(k[far]):
+        w=np.flatnonzero(far&(k==b));q=P[w[np.argmax(pick(r[w],P[w,2]))]];d=(q-c)*(1,1,0);o.append((math.atan2(d[1],d[0]),q+d/np.linalg.norm(d)*out+(0,0,lift)))
+    return [q for _,q in sorted(o,key=lambda q:q[0])]
+def along(M,path,colours,w):
+    """a closed line of corners, in as many tubes as there are colours"""
+    L=np.array(path+[path[0]]);s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(L,axis=0),axis=1))];k=len(colours);at=lambda u:np.array([np.interp(u,s,L[:,i]) for i in range(3)])
+    for i,c in enumerate(colours):u,v=(i+.03)*s[-1]/k,(i+.97)*s[-1]/k;tube(M,[at(u),*[at(x) for x in s if u+3<x<v-3],at(v)],c,w,up=(0,0,1))
 def neon(M):
     """-> {colour: geometry}"""
     o={}

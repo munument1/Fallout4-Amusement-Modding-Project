@@ -6,13 +6,14 @@ import neon as N_
 import ferris as T
 from ship import Mesh
 def made(fn):M=Mesh();fn(M,False);return M
-ROUND,TURNS,SOFT=30.,2,5.
+ROUND,TURNS,SOFT=30.,2,5.;RIMIN,SPOKE=7.5,4.6          # the inner edge of the rim, the outer face of a spoke
 if __name__=='__main__':
     if 'model' not in sys.argv:finish(['ferris_car'])
     m=Model('ride_ferris','P1NRC_Ferris');m.dress('Frame','ferris_frame');Z=Mesh()
     for s in(-1,1):          # tubes up the outer side of the legs
-        for g,c in((-1,'pink'),(1,'blue')):N_.tube(Z,[(g*T.FOOT*.94,s*(T.LEG+15),T.DECK+40),(g*26,s*(T.LEG+15),T.AXLE-34)],c,3.2,up=(0,0,1))
-        N_.tube(Z,[(30*math.cos(q),s*(T.LEG+19),T.AXLE+30*math.sin(q)) for q in np.arange(20)*math.tau/20],'gold',3.,True)
+        for g,c in((-1,'pink'),(1,'blue')):          # on the outer channel of each leg, as ferris.frame() lays it
+            top=np.array([g*15,s*T.LEG,T.AXLE-6.]);foot=np.array([g*T.FOOT,s*T.LEG,T.DECK+12.]);L=np.linalg.norm(foot-top);t=(foot-top)/L;o=np.array([t[2],0,-t[0]])*g;v=17 if o[0]*g>0 else -17;N_.tube(Z,[top+t*u+o*v*(.45+.55*min(1,u/150))+(0,s*10.3,0) for u in(34.,150.,L-26)],c,2.8,up=(0,0,1))
+        N_.tube(Z,[(28*math.cos(q),s*(T.LEG+13.5),T.AXLE+28*math.sin(q)) for q in np.arange(14)*math.tau/14],'gold',2.6,True)
     N_.put(m,'FrameNeon',Z,made(T.frame))
     W,B,D0,ST=T.W,T.B,T.DECK,T.STEP
     m.hit(box(-W,W,-B,B,-26,D0));m.hit(wedge(-ST,ST,-B-116,-B,-2.,D0))
@@ -26,8 +27,10 @@ if __name__=='__main__':
     m.booth(ST+90,-B-60)
     wheel=[];m.dress('Wheel','ferris_wheel',wheel,(0,0,T.AXLE));Z=Mesh()
     for s in(-1,1):
-        y=s*(T.RIM+7);N_.hoop(Z,T.R-13,y,('red','gold','green','blue')*2,2.8,64,.02,-math.pi/2);N_.hoop(Z,T.R*.62,y,('violet','pink')*4,2.5,48,.02,-math.pi/2);N_.hoop(Z,58,y+s*3,('gold',),2.5,24)
-        for i in range(T.N):a=(i+.5)*math.tau/T.N-math.pi/2;b=a+math.pi/T.N;c=a-math.pi/T.N;q=lambda r,t:(r*math.cos(t),y,r*math.sin(t));N_.tube(Z,[q(72,a),q(T.R*.6,b) if 0 else q(T.R*.58,a)],N_.ROUND[i%6],2.5,up=(0,1,0))
+        y=s*T.RIM;N_.hoop(Z,T.R-RIMIN,y+s*3,('red','gold','green','blue')*2,2.6,48,.02,-math.pi/2);N_.hoop(Z,53,y+s*4,('gold',),2.5,18)
+        for i in range(T.N):          # on both bars of every spoke
+            a=i*math.tau/T.N-math.pi/2;d=np.array([math.cos(a),0,math.sin(a)]);p=np.array([-math.sin(a),0,math.cos(a)])
+            for g in(-1,1):N_.tube(Z,[d*r+p*g*(15-12.6*(r-34)/(T.R-38))+(0,y+s*SPOKE,0) for r in(62.,T.R-34)],N_.ROUND[(2*i+(g>0))%6],2.2,up=(0,1,0))
     N_.put(m,'WheelNeon',Z,made(T.wheel),wheel,move=(0,0,T.AXLE),pair=1);car=sheet('ferris_car')
     for i,p in enumerate(T.PIVOTS):
         k=[];m.shape(f'Car{i}',car,'ride_ferris_car',k,np.array(p)+(0,0,T.AXLE))

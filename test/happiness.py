@@ -20,7 +20,7 @@ z=zipfile.ZipFile(R/'build/kit/P1NCoaster.zip');new=records(z.read('P1NCoaster.e
 for i,(s,b) in new.items():
     v=props(b)
     if 0x12722c in v:f=dict(fields(b));assert v[0x129a8c]==1 and v[0x337]>1;print(f'{v[0x12722c]:5.0f}',f['FULL'][:-1].decode('utf8','replace') if len(f['FULL'])!=4 else f['EDID'][:-1].decode());total+=1
-assert total==8,total
+assert total==9,total
 if len(sys.argv)>1:
     o=zipfile.ZipFile(sys.argv[1]);old=records(o.read('P1NCoaster.esp'));assert set(old)==set(new)
     d=[i for i in new if new[i]!=old[i]];assert len(d)==8 and all(rest(new[i][1])==rest(old[i][1]) and {k:v for k,v in props(new[i][1]).items() if k not in(0x12722c,0x129a8c)}==props(old[i][1]) for i in d),d

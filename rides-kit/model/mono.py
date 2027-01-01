@@ -42,7 +42,7 @@ BOGIE=54.          # near the middle, so that the clamps stay on the tubes in th
 def car(M,hi=True):
     P=outline();mid=lambda a,b,u:(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u)
     for i in(1,2,3,5,6,7):
-        a,b=np.array(P[i]),np.array(P[(i+1)%8]);w=np.linalg.norm(b-a);g=2.8;wall(M,a,b,FLOOR,BELT,'mustard');wall(M,a,b,BELT,EAVE,'cream',(g,w-g,BELT+4.5,EAVE-10),t=2.4,r=6,rim=1.)          # panes from the knees to the roof, with slim posts
+        a,b=np.array(P[i]),np.array(P[(i+1)%8]);w=np.linalg.norm(b-a);g=2.8;wall(M,a,b,FLOOR,BELT,'vault');wall(M,a,b,BELT,EAVE,'cream',(g,w-g,BELT+4.5,EAVE-10),t=2.4,r=6,rim=1.)          # panes from the knees to the roof, with slim posts
     # closed doors on both sides: two leaves under a rail, between two windows
     a,b=np.array(P[0]),np.array(P[1]);W=b[1]-a[1];e=[0,W*.27,W*.5,W*.73,W]
     for h in(1,-1):
@@ -51,13 +51,13 @@ def car(M,hi=True):
             add=staticmethod(lambda v,f,mat,smooth=True:M.add(T(v),f,mat,smooth))
         for j,(s,t) in enumerate(zip(e,e[1:])):
             x=0 if j in(0,3) else -3.2;p,q=a+(x,s),a+(x,t);w=t-s;
-            if x==0:wall(Side,p,q,FLOOR,BELT,'mustard');wall(Side,p,q,BELT,EAVE,'cream',(2.8,w-2.8,BELT+4.5,EAVE-10),t=2.4,r=6,rim=1.)
-            else:wall(Side,p,q,FLOOR+2,EAVE-4,'mustard',(4.2,w-4.2,FLOOR+24,EAVE-13),t=2.4,r=6,rim=1.)          # door leaves of glass almost to the floor
+            if x==0:wall(Side,p,q,FLOOR,BELT,'vault');wall(Side,p,q,BELT,EAVE,'cream',(2.8,w-2.8,BELT+4.5,EAVE-10),t=2.4,r=6,rim=1.)
+            else:wall(Side,p,q,FLOOR+2,EAVE-4,'vault',(4.2,w-4.2,FLOOR+24,EAVE-13),t=2.4,r=6,rim=1.)          # door leaves of glass almost to the floor
             if x:
                 g=t-3 if j==1 else s+3;Side.add(*sweep([(HX-2,a[1]+g,BELT-20),(HX+3,a[1]+g,BELT-18),(HX+3,a[1]+g,BELT+2),(HX-2,a[1]+g,BELT+4)],ring(1.2,6),up=(0,1,0)),'rust');Side.add(*slab(HX-3.8,HX-1.6,a[1]+s+5,a[1]+t-5,FLOOR+9,FLOOR+11.5,.5),'rust')
         Side.add(*slab(HX-1,HX+4,a[1]+W*.25,a[1]+W*.75,EAVE-9,EAVE-3.5,1),'rust');Side.add(*slab(HX-3,HX+7,a[1]+W*.27,a[1]+W*.73,FLOOR-2,FLOOR+1.6,.8),'rust')
     # belt, foot and corner strips with their rivets
-    for z,h,k,m in((BELT,4.5,1.6,'rust'),(FLOOR+5,13,1.0,'rust'),(EAVE-3,5,1.6,'mustard')):
+    for z,h,k,m in((BELT,4.5,1.6,'mustard'),(FLOOR+5,13,1.0,'rust'),(EAVE-3,5,1.6,'mustard')):
         for i in range(8):
             if i in(0,4) and z==FLOOR+5:seg=[(0,.26),(.74,1)]
             elif i in(0,4):seg=[(0,.265),(.735,1)] if z<EAVE-5 else [(0,1)]
@@ -71,8 +71,8 @@ def car(M,hi=True):
         for q,s in((a_,1),(b_,-1)):c=np.array([*q,0.])+d*6*s+o*.2;rivets(M,c+(0,0,FLOOR+14),c+(0,0,BELT-4),11,o)
     # floor, ceiling, roof and the raised roof light
     loft(M,[(1,1,-3,FLOOR-7),(1,1,-1,FLOOR-5),(1,1,-1,FLOOR-1),(1,1,-3.9,FLOOR+.4)],'rust');loft(M,[(1,1,-3.9,EAVE-5),(1,1,-3.9,EAVE-2)],'cream')
-    loft(M,[(1,1,1,EAVE-1),(1,1,5,EAVE),(1,1,5.6,EAVE+2.5),(1,1,4.6,EAVE+6),(1,1,1,EAVE+10.5),(1,1,-8,EAVE+14.5),(1,1,-22,EAVE+16.6)],'mustard')
-    M.add(*slab(-40,40,-76,76,EAVE+14,EAVE+28,1.5),'mustard');M.add(*slab(-43.5,43.5,-79.5,79.5,EAVE+27,EAVE+31,1.4),'mustard')
+    loft(M,[(1,1,1,EAVE-1),(1,1,5,EAVE),(1,1,5.6,EAVE+2.5),(1,1,4.6,EAVE+6),(1,1,1,EAVE+10.5),(1,1,-8,EAVE+14.5),(1,1,-22,EAVE+16.6)],'vault')
+    M.add(*slab(-40,40,-76,76,EAVE+14,EAVE+28,1.5),'vault');M.add(*slab(-43.5,43.5,-79.5,79.5,EAVE+27,EAVE+31,1.4),'vault')
     for s in(-1,1):
         for y in(-38,38):path=[(s*40.2,y+u,EAVE+21+v) for c in rounded(-31,31,-3.6,3.6,3.4,3) for u,v in c];M.add(*sweep(path,bar(1.8,1.8,.4),up=(1,0,0),closed=True),'rust');M.add(*slab(min(s*39,s*40.5),max(s*39,s*40.5),y-30,y+30,EAVE+18,EAVE+24,.3),'black')
         for x in(-19,19):path=[(x+u,s*76.2,EAVE+21+v) for c in rounded(-15,15,-3.6,3.6,3.4,3) for u,v in c];M.add(*sweep(path,bar(1.8,1.8,.4),up=(0,1,0),closed=True),'rust');M.add(*slab(x-14,x+14,min(s*75,s*76.5),max(s*75,s*76.5),EAVE+18,EAVE+24,.3),'black')
@@ -147,10 +147,10 @@ def station(M,hi=True):
     n=46;Y=np.linspace(y0+6,y1-6,n+1);v=[];f=[]          # corrugated sheet
     for h in(0,-1.4):
         for x,z in((x0-8,top+15),(x1+26,top-3)):v+=[(x,y,z+h+(1.9 if j%2 else -1.9)) for j,y in enumerate(Y)]
-    m=n+1;f+=[(j,j+1,m+j+1,m+j) for j in range(n)]+[(3*m+j,3*m+j+1,2*m+j+1,2*m+j) for j in range(n)]+[(2*m+j,2*m+j+1,j+1,j) for j in range(n)]+[(m+j,m+j+1,3*m+j+1,3*m+j) for j in range(n)]+[(0,m,3*m,2*m),(n,2*m+n,3*m+n,m+n)];M.add(v,f,'mustard',False)
+    m=n+1;f+=[(j,j+1,m+j+1,m+j) for j in range(n)]+[(3*m+j,3*m+j+1,2*m+j+1,2*m+j) for j in range(n)]+[(2*m+j,2*m+j+1,j+1,j) for j in range(n)]+[(m+j,m+j+1,3*m+j+1,3*m+j) for j in range(n)]+[(0,m,3*m,2*m),(n,2*m+n,3*m+n,m+n)];M.add(v,f,'vault',False)
     M.add(*slab(x0-12,x0-6,y0+4,y1-4,top+6,top+20,1.2),'rust')
     for y in(y0+150,y1-150):          # hanging lamps
-        M.add(*sweep([(x0+110,y,top+4),(x0+110,y,top-26)],ring(1.6,8),up=(0,1,0)),'rust');M.add(*turned([(3,2),(5,0),(9,-4),(18,-10),(19,-12),(17,-11.6),(7,-5)],(x0+110,y,top-26),(0,0,1),18),'mustard');M.add(*turned([(3,-3),(5.4,-8),(5.6,-11),(3.6,-15),(1,-16)],(x0+110,y,top-26),(0,0,1),12),'bulb')
+        M.add(*sweep([(x0+110,y,top+4),(x0+110,y,top-26)],ring(1.6,8),up=(0,1,0)),'rust');M.add(*turned([(3,2),(5,0),(9,-4),(18,-10),(19,-12),(17,-11.6),(7,-5)],(x0+110,y,top-26),(0,0,1),18),'vault');M.add(*turned([(3,-3),(5.4,-8),(5.6,-11),(3.6,-15),(1,-16)],(x0+110,y,top-26),(0,0,1),12),'bulb')
     # bench, clear of the side where the coaster's steps join; control panel by the edge
     for z,y in((F+24,0),):
         for i in range(4):M.add(*slab(x1-100+i*10,x1-91+i*10,280,412,F+24,F+27.4,.7),'wood')
@@ -159,8 +159,8 @@ def station(M,hi=True):
     panel(M,(x0+30,256,F))
 def panel(M,o,hi=True):
     """a pedestal with a sloping face turned away from the rail: two arrows, two lamps, a lever"""
-    x,y,z=o;M.add(*slab(x-9,x+9,y-13,y+13,z,z+4,.8),'rust');M.add(*slab(x-6,x+6,y-9,y+9,z+3,z+46,1.4),'red')
-    prof=[(-15,44),(17,44),(17,50),(-15,66)];v=[(x+a,y+s*21,z+h) for s in(-1,1) for a,h in prof];M.add(v,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)],'red',False)
+    x,y,z=o;M.add(*slab(x-9,x+9,y-13,y+13,z,z+4,.8),'rust');M.add(*slab(x-6,x+6,y-9,y+9,z+3,z+46,1.4),'vault')
+    prof=[(-15,44),(17,44),(17,50),(-15,66)];v=[(x+a,y+s*21,z+h) for s in(-1,1) for a,h in prof];M.add(v,[(3,2,1,0),(4,5,6,7)]+[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)],'vault',False)
     t=unit([32,0,-16.]);n=unit([16,0,32.]);c=np.array([x+1,y,z+58.]);
     for s in(-1,1):
         q=c+np.array([0,s*11,0]);M.add(*turned([(6.2,-1),(6.2,1.2),(5,2)],q-t*3,n,14),'rust');M.add(*turned([(4.6,1),(4,3),(1.5,4)],q-t*3,n,12),'bulb' if s>0 else 'gold')

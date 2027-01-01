@@ -8,7 +8,7 @@ R=Path(__file__).resolve().parents[1];sys.path[:0]=[str(R/'test'),str(R/'src')]
 import lab as L,coaster_kit as B,workshop as W,site_
 from PIL import Image,ImageDraw
 #          animation, middle of the ride, distance, where the player stands
-RIDE=dict(ship=('ride_ship',560,2000,(20,420,60,180)),drop=('ride_drop_base',560,1900,(0,-420,60,0)),ferris=('ride_ferris',440,1500,(0,-480,60,0)),carousel=('ride_carousel',300,1900,(0,-760,60,0)),big=('ride_big_ferris',1700,5200,(-900,0,60,90)),wheel=('ride_coaster_wheel',1400,4300,(0,-640,60,0)))
+RIDE=dict(ship=('ride_ship',560,2000,(20,420,60,180)),drop=('ride_drop_base',560,1900,(0,-420,60,0)),ferris=('ride_ferris',440,1500,(0,-480,60,0)),carousel=('ride_carousel',300,1900,(0,-760,60,0)),big=('ride_big_ferris',1700,5200,(-900,0,60,90)),wheel=('ride_coaster_wheel',1400,4300,(0,-640,60,0)),teacups=('ride_teacups',300,2400,(0,-1000,60,0)))
 name=sys.argv[1];key,MID,DIST,STAND=RIDE[name];todo=sys.argv[2:] or ['out','night','ride'];SEC=json.loads((R/f'build/rides/{key}.json').read_text())['seconds'];N=4;secs=SEC[N] if isinstance(SEC,list) else SEC;GO=f'Go{N}' if isinstance(SEC,list) else 'Go'
 def run(x):
     s=W.Shop(x,name);s.boot();C=W.C;out=[];K=list(B.RIDES)

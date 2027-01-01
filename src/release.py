@@ -5,7 +5,7 @@ sys.dont_write_bytecode=True
 HERE=pathlib.Path(__file__).resolve().parent;ROOT=HERE.parent;sys.path[:0]=[str(HERE),str(ROOT.parent/'old-west/src/tools')]
 import coaster_kit as B,names_ko as KO,dx10
 from ba2 import BA2
-VERSION=sys.argv[1] if len(sys.argv)>1 else '1.0.0';DIST=ROOT/'dist';TITLE='WastelandCoasters';DATE=(2027,1,1,0,0,0);NAME=B.NAME;U=lambda b,p:struct.unpack_from('<I',b,p)[0]
+VERSION=sys.argv[1] if len(sys.argv)>1 else '1.1.0';DIST=ROOT/'dist';TITLE='WastelandCoasters';DATE=(2027,1,2,0,0,0);NAME=B.NAME;U=lambda b,p:struct.unpack_from('<I',b,p)[0]
 crc=lambda s:zlib.crc32(s.lower().encode(),0xffffffff)^0xffffffff
 def key(n):d,f=n.lower().rsplit('\\',1);s,e=f.rsplit('.',1);return crc(s),e.encode()[:4].ljust(4,b'\0'),crc(d)
 def archive(names,blobs):

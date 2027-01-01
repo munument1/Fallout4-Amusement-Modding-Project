@@ -16,6 +16,7 @@ Message Property MonoCalled Auto Const
 Message Property MonoHere Auto Const
 Message Property MonoPass Auto Const
 Message Property SayBusy Auto Const
+Message Property MonoView Auto Const
 Sound Property Panel Auto Const
 Sound Property DoorOpen Auto Const
 Sound Property DoorClose Auto Const
@@ -71,6 +72,14 @@ int now = 0
 Actor carrier
 Actor rider
 InputEnableLayer hold
+; the view from the seat or from the front window
+P1NRCCart viewCar
+string viewSeat
+float viewHead = 0.0
+float viewSide = 0.0
+bool ahead = false
+int viewKey = 0
+int viewPad = 0
 
 bool interrupted = false
 
@@ -866,7 +875,22 @@ Function Travel(Actor akWho, bool abLeft, bool abEnd)
     endwhile
     bool arrived = false
     if !interrupted && rider.GetSitState() == 3
-        P1NRCView.FollowPlace(c, mine + side, rider.GetAngleZ(), 0.0, 0.0, 0.0, 0.0)
+        viewSeat = mine + side
+        viewHead = rider.GetAngleZ()
+        ; the seats stand 25 to either side of the middle
+        viewSide = 25.0 - 50.0 * side
+        if abLeft
+            viewSide = -viewSide
+        endif
+        ahead = false
+        if P1NRCView.FollowPlace(c, viewSeat, viewHead, 0.0, 0.0, 0.0, 0.0)
+            viewCar = c
+            viewKey = Key(0, 86)
+            viewPad = Key(2, 271)
+            RegisterForKey(viewKey)
+            RegisterForKey(viewPad)
+            MonoView.Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        endif
         Invite(3, false)
         InviteDog()
         Seat(0, c, mine + (1 - side), 0.0, 0.0, 0.0, 0.0)
@@ -910,7 +934,34 @@ float Function StartY()
     return ay0[0] + 256.0 * Math.cos(ah0[0])
 EndFunction
 
+; What the player has set for changing the view; V and the View button when that cannot be read.
+int Function Key(int aiDevice, int aiUsual)
+    int k = Input.GetMappedKey("TogglePOV", aiDevice)
+    if k <= 0 || k == 255
+        k = aiUsual
+    endif
+    return k
+EndFunction
+
+; The game's own view key: from the seat to the front window and back.  The eyes move, the body stays in its seat.
+Event OnKeyDown(int keyCode)
+    if !viewCar
+        return
+    endif
+    ahead = !ahead
+    if ahead
+        P1NRCView.FollowPlace(viewCar, viewSeat, viewHead, viewSide, 206.0, 6.0, 0.0)
+    else
+        P1NRCView.FollowPlace(viewCar, viewSeat, viewHead, 0.0, 0.0, 0.0, 0.0)
+    endif
+EndEvent
+
 Function GetOut(ObjectReference akThere)
+    if viewCar
+        viewCar = None
+        UnregisterForKey(viewKey)
+        UnregisterForKey(viewPad)
+    endif
     P1NRCView.Release()
     if hold
         hold.Delete()

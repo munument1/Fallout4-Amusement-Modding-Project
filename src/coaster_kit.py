@@ -29,7 +29,8 @@ ORDER=[k for k in K.P];PIECE={k:0x800+i for i,k in enumerate(ORDER)};RECIPE=0x84
 RACE=0x8c8;SEAT=(0.,-40.,-376.3)
 HALL,HALLVIEW,HALLCO=0x980,0x9a0,0x9c0      # platforms, stairs and legs out of station-kit
 RIDE,RIDEVIEW,RIDECO,GARLAND=0x9e0,0x9f0,0xa00,0xa20      # whole rides made in rides-kit
-RIDEOUT=ROOT/'build/rides';RIDES=dict(ride_ship=('Constitution Swing Ship','컨스티튜션 바이킹',120,60,24,30),ride_drop_base=('Drop Tower Base','자유낙하 탑 기단',40,0,12,30),ride_drop_mid=('Drop Tower Section','자유낙하 탑 중간',16,0,1,0),ride_drop_top=('Drop Tower Top','자유낙하 탑 꼭대기',20,6,8,0),ride_ferris=('Small Ferris Wheel','소형 관람차',90,20,20,0),ride_carousel=('Carousel','회전목마',60,70,20,0),ride_big_ferris=('Nuka-World Ferris Wheel','누카월드 대관람차',400,0,60,120),ride_coaster_wheel=('Rolling Car Wheel','롤링 대관람차',420,20,70,120))          # steel, wood, gears, concrete
+RIDEOUT=ROOT/'build/rides';RIDES=dict(ride_ship=('Constitution Swing Ship','컨스티튜션 바이킹',120,60,24,30),ride_drop_base=('Drop Tower Base','자유낙하 탑 기단',40,0,12,30),ride_drop_mid=('Drop Tower Section','자유낙하 탑 중간',16,0,1,0),ride_drop_top=('Drop Tower Top','자유낙하 탑 꼭대기',20,6,8,0),ride_ferris=('Small Ferris Wheel','소형 관람차',90,20,20,0),ride_carousel=('Carousel','회전목마',60,70,20,0),ride_big_ferris=('Nuka-World Ferris Wheel','누카월드 대관람차',400,0,60,120),ride_coaster_wheel=('Rolling Car Wheel','롤링 대관람차',420,20,70,120),ride_teacups=('Spinning Teacups','회전 찻잔',150,0,40,60))          # new rides go to the end: their place is their number in the plugin
+#          # steel, wood, gears, concrete
 import os
 for _k in os.environ.get('COASTER_TRIAL','').split():RIDES[_k]=(_k,_k,1,0,0,0)          # models under test, never in a real build
 SKIN,POSTS,SETS,SETVIEW,SETCO=0x8c3,0x8c4,0x940,0x950,0x960      # unseen skin, three supports (0x8c4-6), whole coasters
@@ -38,7 +39,7 @@ MONO,MONOVIEW,MONOCO=0xa40,0xa60,0xa80;MONOCAR,MONOLIST,RIDELIST=0xaa0,0xaa1,0xa
 MONOS=dict(mono_straight=('Monorail Track','모노레일 선로',4,0,0,0),mono_half=('Monorail Track, Short','모노레일 짧은 선로',2,0,0,0),mono_right=('Monorail Curve, Right','모노레일 오른쪽 굽이',4,0,0,0),mono_left=('Monorail Curve, Left','모노레일 왼쪽 굽이',4,0,0,0),mono_up=('Monorail Climb','모노레일 오르막',4,0,0,0),mono_down=('Monorail Descent','모노레일 내리막',4,0,0,0),
  mono_station=('Monorail Station','모노레일 승강장',30,4,8,20),mono_long=('Monorail Track, Long','모노레일 긴 선로',8,0,0,0),mono_post_256=('Monorail Pillar 3.7 m','모노레일 기둥 3.7m',6,0,0,4),mono_post_512=('Monorail Pillar 7.3 m','모노레일 기둥 7.3m',10,0,0,4),mono_post_1024=('Monorail Pillar 14.6 m','모노레일 기둥 14.6m',18,0,0,6),mono_shaft_512=('Monorail Pillar Extension 7.3 m','모노레일 기둥 연장 7.3m',8,0,0,0),mono_shaft_1024=('Monorail Pillar Extension 14.6 m','모노레일 기둥 연장 14.6m',16,0,0,0),mono_foot=('Monorail Pillar Foot','모노레일 기둥 받침',0,0,0,8))
 MONORAIL=list(MONOS)[:8]
-HANDLES={k:0xad0+i for i,k in enumerate(('hold_booth','hold_cart','hold_car','ride_booth'))};HANDLENAME=dict(hold_booth=('Ticket Machine','Ride'),hold_cart=('Coaster Cart','Board'),hold_car=('Monorail Car','Board'),ride_booth=('Ticket Machine','Ride'))          # what answers to the player
+HANDLES={k:0xad0+i for i,k in enumerate(('hold_booth','hold_cart','hold_car','ride_booth','hold_mine'))};MINE=0xad8;HANDLENAME=dict(hold_booth=('Ticket Machine','Ride'),hold_cart=('Coaster Cart','Board'),hold_car=('Monorail Car','Board'),hold_mine=('Mine Cart','Board'),ride_booth=('Ticket Machine','Ride'))          # what answers to the player
 WIRES,WIREVIEW,WIRECO,WIRELIST=0xac0,0xac4,0xac8,0xacc          # the switches that hang on rails
 MOST={0x1fabd:30,0x1fac2:10,0x5a0c4:10,0x1fab0:5}      # steel, wood, concrete, gears
 def cheap(cost):
@@ -47,7 +48,7 @@ def cheap(cost):
 hear=lambda **q:[(k,sounds.at(v,ME)) for k,v in q.items()]
 BIGBOOTH=(-660.,260.,90.)          # the ticket machine of the game's own wheel, beside its platform
 WHEEL=dict(Begin='wheel_start',Running='wheel',Ending='wheel_stop',Creak='creak_small')
-NOISE=dict(ride_ship=dict(Begin='power',Running='ride_a',Creak='creak'),ride_drop_base=dict(Begin='power',Running='motor',Creak='creak_small',Rush='rush'),ride_ferris=WHEEL,ride_big_ferris=WHEEL,ride_coaster_wheel=dict(WHEEL,Wheels='roll'),ride_carousel=dict(Begin='power',Running='ride_low',Music='waltz',Creak='creak_ride'))
+NOISE=dict(ride_ship=dict(Begin='power',Running='ride_a',Creak='creak'),ride_drop_base=dict(Begin='power',Running='motor',Creak='creak_small',Rush='rush'),ride_ferris=WHEEL,ride_big_ferris=WHEEL,ride_coaster_wheel=dict(WHEEL,Wheels='roll'),ride_carousel=dict(Begin='power',Running='ride_low',Music='waltz',Creak='creak_ride'),ride_teacups=dict(Begin='power',Running='ride_low',Music='waltz',Creak='creak_ride'))
 CROWD=[('Chair',0x32575),('Person',0x13794),('Hound',0x21ad0),('Settler',0x54ba6),('SitDown',0x157fff),('CheerMan',0x10ba3a),('CheerWoman',0x1f04bb),('StandEasy',0xe9855),('Hurray',0x11037d),('Applause',0x248d34)]
 GROUPS=[('Station','정거장',['station','platform','brake','hold']),('Stairs','계단',['deck_stairs','stairs_ground','stairs_u','stair_landing','deck_rail']),('Track','레일',['straight','half','right','left','wideright','wideleft']),('Hills','오르막과 내리막',['climbstart','climb','climbend','dropstart','drop','dropend','up64','down64','up128','down128']),
         ('Chain Lift','체인 리프트',['liftstart','lift','liftend']),('Launch','발사 레일',['boost','launchhalf','launchup','launchdown','launchdive','launchover','launchfall']),('Steep Drop','급강하',['divestart','dive','diveend','overstart','overend']),('Loops','루프',['loop']),('Fitting','맞춤 레일',['quarter','eighth','up32','down32']),
@@ -120,7 +121,7 @@ def models():
     sys.modules.setdefault('coaster_kit',sys.modules[__name__]);sys.path.insert(0,str(HERE.parent/'station-kit'))
     import build_station as Q
     A=V.BA2(V.DATA/'DLCNukaWorld - Main.ba2');base=A.get(V.P+'dlc04_rc_rail01_straight.nif');W=BA2(V.DATA/'DLCworkshop01 - Main.ba2');donor=nif.Nif(W.get(r'meshes\dlc02\setdressing\workshop\concretewalls\workshopconcretemidfloor01.nif')).b[4]
-    d0=d=OUT/'Meshes'/NAME;shutil.rmtree(d,ignore_errors=True);d.mkdir(parents=True);info={};(d/'cart.nif').write_bytes(cart(A));(d/'carrier.nif').write_bytes(carrier());(d/'seat.nif').write_bytes(seat())
+    d0=d=OUT/'Meshes'/NAME;shutil.rmtree(d,ignore_errors=True);d.mkdir(parents=True);info={};(d/'cart.nif').write_bytes(cart(A));(d/'cart_mine.nif').write_bytes(cart(A,'dlc04_rc_minecartcar01',*MINEAT));(d/'carrier.nif').write_bytes(carrier());(d/'seat.nif').write_bytes(seat())
     for k in ORDER:
         raw,a,b,t=rail(base,donor,k,None,Q.scaffold(Q.steady(Q.boarding())) if k=='station' else Q.motors(k) if K.P[k][7]=='boost' else None);(d/(k+'.nif')).write_bytes(raw);info[k]=dict(lo=a.tolist(),hi=b.tolist(),tri=t,bytes=len(raw))
     feet=json.loads((HERE.parent/'station-kit/station_ports.json').read_text('utf8'))
@@ -137,7 +138,7 @@ def models():
     info['monos']={k:json.loads((RIDEOUT/(k+'.json')).read_text('utf8')) for k in [*MONOS,'mono_car']}
     return info
 PROMPT='Connect to the station','정거장까지 자동 연결하기'
-SAYS=[('MainMenu',TITLE,'Use the cart to ride. What should the station do?',['Remove the automatic track','Check the track','Leave']),
+SAYS=[('MainMenu',TITLE,'Use the cart to ride. What should the station do?',['Remove the automatic track','Check the track','Use the mine cart or the rocket','Leave']),
  ('SayOpen','','Build some rails from the front of the station first, then use any rail to connect it.',[]),('SayLoose','','This rail does not lead back to the front of a station.',[]),
  ('SayWork','','Working out the way to the station...',[]),('SayStall','','The cart would run out of speed at rail %.0f. Add a chain lift or lower the track there.',[]),('SayDone','','Connected with %.0f new rails. The cart is waiting in the station. Top speed: %.0f km/h.',[]),
  ('SayNoWay','','Cannot connect: there is no clear way back to the station from here.',[]),('SayBusy','','The station is still working.',[]),('SayGood','','The track is complete: %.0f rails, top speed %.0f km/h.',[]),('DropNoTop','','Put sections on the base and a top on the last one before you ride.',[]),
@@ -146,22 +147,24 @@ SAYS=[('MainMenu',TITLE,'Use the cart to ride. What should the station do?',['Re
  ('MonoBoth','Monorail','Where to?',['Left, next station','Left, end of the line','Right, next station','Right, end of the line','Stay here']),('MonoLeft','Monorail','Where to?',['Left, next station','Left, end of the line','Stay here']),('MonoRight','Monorail','Where to?',['Right, next station','Right, end of the line','Stay here']),
  ('MonoAlone','','No other station on this line yet. Join the track to a second one.',[]),('MonoCalled','','A car is on its way.',[]),('MonoHere','','The car is waiting at the platform. Use the car to board.',[]),('MonoPass','','A car is passing through. The next one will stop here.',[]),
  ('AskSwitch','Rail Switch: Timed','Goes off %.0f seconds after the cart has passed.',['Type a number','One second more','One second less','Done','Switch on now']),('AskHold','Holding Brake','The cart waits here for %.0f seconds, then goes on by itself.',['Type a number','One second more','One second less','Done','Connect to the station']),
- ('AskStop','Photo Camera Stop','The cart stops here for %.0f seconds, then is pushed off again.',['Type a number','One second more','One second less','Done']),('TypeTime','','Type the seconds with the number keys (1 to 120), then press Enter.',[]),('ShowTime','','%.0f seconds',[])]
-COASTER={q[0] for q in SAYS[:9]};TIMED=[('TypeTime',ME+SAY+len(SAYS)-2),('ShowTime',ME+SAY+len(SAYS)-1)]
+ ('AskStop','Photo Camera Stop','The cart stops here for %.0f seconds, then is pushed off again.',['Type a number','One second more','One second less','Done']),('TypeTime','','Type the seconds with the number keys (1 to 120), then press Enter.',[]),('ShowTime','','%.0f seconds',[]),
+ ('MonoView','','Press the view key (V, or View on a gamepad) to switch between your seat and the front window.',[])]          # new ones go last: their numbers follow the order
+COASTER={q[0] for q in SAYS[:9]};TIMED=[(q,ME+SAY+[v[0] for v in SAYS].index(q)) for q in('TypeTime','ShowTime')]
 KO={'AskStop':('레일 정지 카메라','카트가 여기서 %.0f초 멈췄다가 다시 출발합니다.',['숫자 직접 입력','1초 늘리기','1초 줄이기','완료']),'AskSwitch':('시간제 레일 스위치','카트가 지나가고 %.0f초 뒤에 꺼집니다.',['숫자 직접 입력','1초 늘리기','1초 줄이기','완료','지금 켜 보기']),'AskHold':('정지 레일','카트가 여기서 %.0f초 기다렸다가 저절로 출발합니다.',['숫자 직접 입력','1초 늘리기','1초 줄이기','완료','정거장까지 연결하기']),'TypeTime':'숫자 키로 초를 입력하고(1~120) Enter를 누르세요.','ShowTime':'%.0f초','CarMenu':('롤링 대관람차','어느 객차에 탈까요? 자리는 추첨으로 정해집니다.',['고정 객차','구르는 객차','구경하기','나가기']),'BoothMenu':('무인 매표소','자리는 추첨으로 정해집니다. 가까이 있는 동료와 정착민도 함께 탑니다.',['탑승하기','구경하기','나가기']),'MonoBoth':('모노레일','어디로 갈까요?',['왼쪽 다음 정거장','왼쪽 끝까지','오른쪽 다음 정거장','오른쪽 끝까지','나가기']),'MonoLeft':('모노레일','어디로 갈까요?',['왼쪽 다음 정거장','왼쪽 끝까지','나가기']),
- 'MonoRight':('모노레일','어디로 갈까요?',['오른쪽 다음 정거장','오른쪽 끝까지','나가기']),'MonoAlone':'이 선로에는 아직 다른 승강장이 없습니다. 선로를 두 번째 승강장까지 이으세요.','MonoCalled':'객차를 불렀습니다.','MonoHere':'객차가 승강장에 와 있습니다. 객차를 사용해 탑승하세요.','MonoPass':'다른 객차가 지나가는 중입니다. 다음 객차가 이곳에 섭니다.','DropNoTop':'기단 위에 중간 마디를 쌓고 맨 위에 꼭대기를 올려야 탈 수 있습니다.','MainMenu':('황무지 롤러코스터','타려면 카트를 사용하세요. 정거장에서 무엇을 할까요?',['자동으로 이은 선로 치우기','선로 점검하기','나가기']),'SayOpen':'정거장 앞쪽에서부터 레일을 먼저 지은 뒤, 아무 레일이나 보고 연결하세요.','SayLoose':'이 레일은 정거장 앞쪽과 이어져 있지 않습니다.',
+ 'MonoRight':('모노레일','어디로 갈까요?',['오른쪽 다음 정거장','오른쪽 끝까지','나가기']),'MonoView':'시점 변경 키(V, 패드는 보기 버튼)를 누르면 좌석과 앞 창 사이로 시점이 바뀝니다.','MonoAlone':'이 선로에는 아직 다른 승강장이 없습니다. 선로를 두 번째 승강장까지 이으세요.','MonoCalled':'객차를 불렀습니다.','MonoHere':'객차가 승강장에 와 있습니다. 객차를 사용해 탑승하세요.','MonoPass':'다른 객차가 지나가는 중입니다. 다음 객차가 이곳에 섭니다.','DropNoTop':'기단 위에 중간 마디를 쌓고 맨 위에 꼭대기를 올려야 탈 수 있습니다.','MainMenu':('황무지 롤러코스터','타려면 카트를 사용하세요. 정거장에서 무엇을 할까요?',['자동으로 이은 선로 치우기','선로 점검하기','광산차와 로켓 바꾸기','나가기']),'SayOpen':'정거장 앞쪽에서부터 레일을 먼저 지은 뒤, 아무 레일이나 보고 연결하세요.','SayLoose':'이 레일은 정거장 앞쪽과 이어져 있지 않습니다.',
  'SayWork':'정거장까지 가는 길을 계산하고 있습니다...','SayStall':'%.0f번째 레일에서 속도가 모자라 멈춥니다. 체인 리프트를 놓거나 그곳을 낮추세요.','SayDone':'레일 %.0f개로 연결했습니다. 정거장에 카트가 준비되었습니다. 최고 속도: 시속 %.0fkm.',
  'SayNoWay':'연결 불가능: 여기서 정거장까지 막히지 않은 길이 없습니다.','SayBusy':'정거장이 아직 작업 중입니다.','SayGood':'선로가 완성되어 있습니다. 레일 %.0f개, 최고 속도 시속 %.0fkm.'}
 said=lambda k:ME+SAY+[q[0] for q in SAYS].index(k)
 CX_,CZ_=-3.5,30.4          # the game's cart hangs off its own middle: this puts the upper wheels on top of the tubes and the lower ones just under them
-def cart(A):
+MINEAT=(0.,20.,23.35)          # the mine cart's wheels are the same; 20 forward brings its rear bench to where the rocket's seat is, 16 higher up
+def cart(A,name='dlc04_rc_cart01',cx=CX_,cy=0.,cz=CZ_):
     """Our copy of the game's cart: settlement size, front along +Y, no collision (with it the picture trails behind the movement)."""
-    n=nif.Nif(A.get(V.P+'dlc04_rc_cart01.nif'));r=n.b[0];at=8+4*struct.unpack_from('<I',r,4)[0]+8+52+4;kids=struct.unpack_from(f'<{struct.unpack_from("<I",r,at)[0]}i',r,at+4);M=np.array([[0,1,0],[-1,0,0],[0,0,1.]])
+    n=nif.Nif(A.get(V.P+name+'.nif'));r=n.b[0];at=8+4*struct.unpack_from('<I',r,4)[0]+8+52+4;kids=struct.unpack_from(f'<{struct.unpack_from("<I",r,at)[0]}i',r,at+4);M=np.array([[0,1,0],[-1,0,0],[0,0,1.]])
     for i,(t,b) in enumerate(zip(n.types,n.b)):
         if t=='BSXFlags':n.b[i]=b[:4]+u32(struct.unpack_from('<I',b,4)[0]&~2)
         if t not in('NiNode','BSFadeNode','BSTriShape','BSMeshLODTriShape'):continue
         q=8+4*struct.unpack_from('<I',b,4)[0]+8;p=np.frombuffer(b,'<f4',13,q).astype(float)
-        if i in kids:assert np.allclose(p[3:12],np.eye(3).ravel(),atol=1e-4);b=b[:q]+S('<13f',*(M@p[:3]*K.SCALE+np.array([CX_,0,CZ_])),*M.ravel(),p[12]*K.SCALE)+b[q+52:]
+        if i in kids:assert np.allclose(p[3:12],np.eye(3).ravel(),atol=1e-4);b=b[:q]+S('<13f',*(M@p[:3]*K.SCALE+np.array([cx,cy,cz])),*M.ravel(),p[12]*K.SCALE)+b[q+52:]
         n.b[i]=b[:q+52]+S('<i',-1)+b[q+56:]
     return n.write()
 def support(raw,foot):
@@ -172,7 +175,7 @@ def support(raw,foot):
     n.b[0]=b[:4]+u32(e+1)+b[8:q]+u32(j)+b[q:q+64]+u32(w+1)+kids+u32(j+1);return n.write()
 # Happiness.  The game adds the sum of these to what the settlers feel (80 at most when they have everything) after dividing it by their number;
 # its largest bar gives 40.  Only what people ride carries it, so track, supports and tower sections do not pile it up.
-JOY={'station':100.,'ride_big_ferris':100.,'ride_ship':80.,'ride_coaster_wheel':80.,'ride_drop_base':80.,'ride_ferris':60.,'ride_carousel':60.,'mono_station':40.}
+JOY={'station':100.,'ride_big_ferris':100.,'ride_ship':80.,'ride_coaster_wheel':80.,'ride_drop_base':80.,'ride_ferris':60.,'ride_carousel':60.,'ride_teacups':60.,'mono_station':40.}
 def worth(k,health):
     v=[(0x33d,1.),(0x337,health)]+([(0x129a8c,1.),(0x12722c,JOY[k])] if k in JOY else [])          # the third marks a thing the settlement counts
     return 'PRPS',b''.join(S('<If',*q) for q in v)
@@ -194,7 +197,7 @@ def extra(R,g,rank,k,info):
         i=list(MONOS).index(k);full,_,steel,wood,gear,concrete=MONOS[k];p=info['monos'][k];fid,view,co=ME+MONO+i,ME+MONOVIEW+i,ME+MONOCO+i;a,b=np.array(p['lo'],float),np.array(p['hi'],float);tr=icon(a,b);cost=[(q,c) for q,c in((STEEL,steel),(WOOD,wood),(GEAR,gear),(CONCRETE,concrete)) if c]
         look=[('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(view)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),worth(k,20. if 'station' in k else 2.)]
         if k=='mono_station':
-            kinds=p['kinds'];props=[('Rails',ME+MONOLIST),('Long',[float(v[0]) for v in kinds]),('Bend',[float(v[1]) for v in kinds]),('Rise',[float(v[2]) for v in kinds]),('CarForm',ME+MONOCAR),('CarrierForm',ME+SEATMARK),*CROWD]+[(q,said(q)) for q in('MonoBoth','MonoLeft','MonoRight','MonoAlone','MonoCalled','MonoHere','MonoPass','SayBusy')]
+            kinds=p['kinds'];props=[('Rails',ME+MONOLIST),('Long',[float(v[0]) for v in kinds]),('Bend',[float(v[1]) for v in kinds]),('Rise',[float(v[2]) for v in kinds]),('CarForm',ME+MONOCAR),('CarrierForm',ME+SEATMARK),*CROWD]+[(q,said(q)) for q in('MonoBoth','MonoLeft','MonoRight','MonoAlone','MonoCalled','MonoHere','MonoPass','SayBusy','MonoView')]
             R['ACTI'].append(rec('ACTI',fid,[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCMono',props+hear(Panel='panel',DoorOpen='door_open',DoorClose='door_close'))),*look[:2],('FULL',z(full)),*look[2:],('PNAM',bytes(4)),('ATTX',z('Use the panel')),('FNAM',bytes(2))]));c=info['monos']['mono_car']
             R['ACTI'].append(rec('ACTI',ME+MONOCAR,[('EDID',z('P1NRC_MonoCar')),('VMAD',vmad('P1NRCCart',hear(Roll='tram',Brake='arrive',Creak='creak_small')+[('Fast',260.),('HandleForm',ME+HANDLES['hold_car']),('Switches',ME+WIRELIST)])),('OBND',S('<6h',*[int(math.floor(v)) for v in c['lo']],*[int(math.ceil(v)) for v in c['hi']])),('MODL',z(NAME+'\\mono_car.nif')),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('FNAM',bytes(2))]))
         else:R['STAT'].append(rec('STAT',fid,[('EDID',z('P1NRC_'+k)),*look,('FULL',z(full)),('DNAM',bytes.fromhex('0000b442000000000000803f0000803f'))]))
@@ -246,7 +249,7 @@ def plugin(info):
             i=ORDER.index(k);a,b=np.array(info[k]['lo']),np.array(info[k]['hi']);n=K.P[k][2]/K.L
             R['TRNS'].append(rec('TRNS',ME+VIEW+i,[('EDID',z('P1NRC_View_'+k)),('DATA',icon(a,b))]))
             hut=k=='station';hold=[('AskTime',said('AskHold')),*TIMED] if k=='hold' else [];say=lambda *w:[(q[0],ME+SAY+j) for j,q in enumerate(SAYS) if q[0] in COASTER and (q[0]=='SayLoose')==bool(w)]
-            props=[('Rails',ME+RAILS),('CartForm',ME+CART),('CarrierForm',ME+SEATMARK),('WorkshopItem',0x54ba6),('StationIndex',(ORDER.index('station'),)),('StopForm',ME+WIRES+3)]+hear(Power='power')+say() if hut else [('StationForm',ME+PIECE['station']),('Shape',(i,))]+say(1)+hold
+            props=[('Rails',ME+RAILS),('CartForm',ME+CART),('MineForm',ME+MINE),('CarrierForm',ME+SEATMARK),('WorkshopItem',0x54ba6),('StationIndex',(ORDER.index('station'),)),('StopForm',ME+WIRES+3)]+hear(Power='power')+say() if hut else [('StationForm',ME+PIECE['station']),('Shape',(i,))]+say(1)+hold
             R['ACTI'].append(rec('ACTI',ME+PIECE[k],[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCStation' if hut else 'P1NRCRail',props)),('OBND',S('<6h',*[int(math.floor(v)) for v in a],*[int(math.ceil(v)) for v in b])),('PTRN',u32(ME+VIEW+i)),('FULL',z(K.P[k][0])),('MODL',z(path(k))),('MODT',S('<5I',4,0,0,0,0)),
                 worth(k,8.),('PNAM',bytes(4))]+([] if hut else [('ATTX',z('Set the time' if k=='hold' else PROMPT[0]))])+[('FNAM',bytes(2))]))
             cost=[(STEEL,max(1,round(6*n)))]+([(GEAR,{'lift':2,'boost':6}[K.P[k][7]])] if K.P[k][7] in('lift','boost') else [])
@@ -254,7 +257,7 @@ def plugin(info):
     R['RACE'].append(race())
     for k,(name,verb) in HANDLENAME.items():
         p=json.loads((RIDEOUT/(k+'.json')).read_text('utf8'));R['ACTI'].append(rec('ACTI',ME+HANDLES[k],[('EDID',z('P1NRC_'+k)),('VMAD',vmad('P1NRCHandle',[])),('OBND',S('<6h',*[int(math.floor(v)) for v in p['lo']],*[int(math.ceil(v)) for v in p['hi']])),('FULL',z(name)),('MODL',z(NAME+'\\'+k+'.nif')),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('ATTX',z(verb)),('FNAM',bytes(2))]))
-    R['ACTI'].append(rec('ACTI',ME+CART,[('EDID',z('P1NRC_Cart')),('VMAD',vmad('P1NRCCart',hear(Roll='roll',Roar='roar',Chain='chain',Motor='motor',Boost='boost',Brake='brake',Creak='creak')+[('HandleForm',ME+HANDLES['hold_cart']),('Switches',ME+WIRELIST)])),('OBND',S('<6h',-60,-150,-5,60,145,122)),('MODL',z(path('cart'))),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('FNAM',bytes(2))]))
+    for fid,edid,hold,model,box in((CART,'P1NRC_Cart','hold_cart','cart',(-60,-150,-5,60,145,122)),(MINE,'P1NRC_MineCart','hold_mine','cart_mine',(-52,-54,-5,52,94,102))):R['ACTI'].append(rec('ACTI',ME+fid,[('EDID',z(edid)),('VMAD',vmad('P1NRCCart',hear(Roll='roll',Roar='roar',Chain='chain',Motor='motor',Boost='boost',Brake='brake',Creak='creak')+[('HandleForm',ME+HANDLES[hold]),('Switches',ME+WIRELIST)])),('OBND',S('<6h',*box)),('MODL',z(path(model))),('MODT',S('<5I',4,0,0,0,0)),('PNAM',bytes(4)),('FNAM',bytes(2))]))
     # The unseen carrier: a vertibird actor without a body.  Its gunner's seat is the only place where the game turns the player's view along.
     R['ARMO'].append(rec('ARMO',ME+SKIN,[('EDID',z('P1NRC_NoBody')),('OBND',bytes(12)),('BOD2',u32(8)),('RNAM',u32(ME+RACE)),('DESC',b'\0'),('INDX',bytes(2)),('MODL',u32(ME+SKIN+4)),('DATA',bytes(12)),('FNAM',bytes(8))],4))
     R['ARMA'].append(rec('ARMA',ME+SKIN+4,[('EDID',z('P1NRC_NoBodyModel')),('BOD2',u32(8)),('RNAM',u32(ME+RACE)),('DNAM',bytes(12))]+[v for m in('2','3') for v in(('MOD'+m,z(path('carrier'))),('MO'+m+'T',S('<5I',4,0,0,0,0)))]))
@@ -307,7 +310,8 @@ def scripts():
     c.replace_header=header;misc=BA2(V.DATA/'Fallout4 - Misc.ba2')
     for k,v in API.items():
         known={n.lower():n for n in Pex(misc.get('Scripts\\'+k+'.pex')).functions};c.API[k]=' '.join(dict.fromkeys(known[n.lower()] for n in (c.API.get(k,'')+' '+v).split()))
-    plain=c.declarations;c.declarations=lambda *q:((n,s+('Function RegisterForKey(int key) Native\nFunction UnregisterForKey(int key) Native\nEvent OnKeyDown(int keyCode) Native\n' if n=='ScriptObject' else '')) for n,s in plain(*q))      # what the script extender adds
+    plain=c.declarations;given=('Input','Scriptname Input Native Hidden\nint Function GetMappedKey(string control, int deviceType = 0xFF) Global Native\n')
+    c.declarations=lambda *q:(d for p in((given,),((n,s+('Function RegisterForKey(int key) Native\nFunction UnregisterForKey(int key) Native\nEvent OnKeyDown(int keyCode) Native\n' if n=='ScriptObject' else '')) for n,s in plain(*q))) for d in p)      # what the script extender adds
     src={'P1NRCTimed':(HERE/'P1NRCTimed.psc').read_text('utf8'),'P1NRCView':(HERE/'P1NRCView.psc').read_text('utf8'),'P1NRCWorkshopKit':c.generated('P1NRCWorkshopKit'),'P1NRCStation':station_source(),'P1NRCCart':(HERE/'P1NRCCart.psc').read_text('utf8'),**{q:(HERE/(q+'.psc')).read_text('utf8') for q in('P1NRCHandle','P1NRCStop','P1NRCSwitch','P1NRCCrowd','P1NRCRide','P1NRCMono')},'P1NRCRail':(HERE/'P1NRCRail.psc').read_text('utf8'),'P1NRCPrefab':(HERE/'P1NRCPrefab.psc').read_text('utf8')}
     (OUT/'P1NRCStation.psc').write_text(src['P1NRCStation'],'utf8');c.compile_sources(src,OUT/'Scripts');return list(src)
 if __name__=='__main__':
@@ -315,7 +319,7 @@ if __name__=='__main__':
     with zipfile.ZipFile(OUT/(NAME+'.zip'),'w',zipfile.ZIP_DEFLATED) as q:
         q.write(OUT/(NAME+'.esp'),NAME+'.esp')
         for s in sc:q.write(OUT/'Scripts'/(s+'.pex'),f'Scripts/{s}.pex')
-        for k in ORDER+['cart','carrier','seat','post0','post1','post2']+list(STAND)+[k for k in switches.KIND if k!='rail_stop']+['set_'+k for k in info['sets']]:q.write(OUT/'Meshes'/NAME/(k+'.nif'),f'Meshes/{NAME}/{k}.nif')
+        for k in ORDER+['cart','cart_mine','carrier','seat','post0','post1','post2']+list(STAND)+[k for k in switches.KIND if k!='rail_stop']+['set_'+k for k in info['sets']]:q.write(OUT/'Meshes'/NAME/(k+'.nif'),f'Meshes/{NAME}/{k}.nif')
         for f in sounds.write():q.write(f,f'Sound/FX/{NAME}/{f.name}')
         for f in sorted(RIDEOUT.rglob('*')):
             if f.suffix in('.nif','.bgsm','.dds'):q.write(f,f.relative_to(RIDEOUT).as_posix())

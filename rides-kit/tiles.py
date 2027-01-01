@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image,ImageFilter
 D=Path(__file__).resolve().parent;N=2048
-SPAN=dict(wood=300.,woodred=300.,woodcream=300.,red=300.,cream=300.,mustard=300.,black=240.,rust=240.,cloth=340.,gold=240.,concrete=400.,leather=200.,canvas=340.)
-ROUGH=dict(wood=.85,woodred=.68,woodcream=.66,red=.56,cream=.58,mustard=.54,black=.85,rust=.78,cloth=.95,gold=.40,concrete=.92,leather=.55,canvas=.95)
+SPAN=dict(wood=300.,woodred=300.,woodcream=300.,red=300.,cream=300.,mustard=300.,vault=300.,black=240.,rust=240.,cloth=340.,gold=240.,concrete=400.,leather=200.,canvas=340.)
+ROUGH=dict(wood=.85,woodred=.68,woodcream=.66,red=.56,cream=.58,mustard=.54,vault=.50,black=.85,rust=.78,cloth=.95,gold=.40,concrete=.92,leather=.55,canvas=.95)
 def field(seed,size,sharp=2.,n=N):
     """smooth noise that repeats; size: width of its patches in pixels; 0..1"""
     r=np.random.default_rng(seed);f=np.fft.rfft2(r.standard_normal((n,n)));y=np.fft.fftfreq(n)[:,None]*n;x=np.fft.rfftfreq(n)[None]*n;k=np.hypot(x,y);c=n/size;v=np.fft.irfft2(f/(1+(k/c)**sharp)*(k>0),(n,n));o=np.argsort(np.argsort(v.ravel()[::61]));return np.clip((v-v.mean())/(v.std()*5)+.5,0,1)
@@ -37,6 +37,7 @@ def make(k):
     if k=='red':a=pic('red',8);r=pic('rust',9);m=step(field(31,95,1.9),.66,.69);c=a*(1-m)+r*m;return c,lum(a)/lum(a).mean()*.6-.35*m[...,0]+.4
     if k=='cream':a=pic('cream',10,False);r=pic('rust',9);m,h=spots(33,110,.05);c=grade(a,(182,163,128))*(1-np.array([.10,.20,.34])*h)*(1-m)+r*m;return c*(.92+.16*field(34,600)[...,None]),1-.5*m[...,0]+.25*lum(a)/255
     if k=='mustard':a=pic('cream',21,False);r=pic('rust',9);m,h=spots(41,140,.13);c=grade(a,(184,132,44),.8);c=c*(1-np.array([.14,.26,.30])*h)*(1-m)+r*m;return c*(.90+.20*field(44,600)[...,None]),1-.55*m[...,0]+.25*lum(a)/255
+    if k=='vault':a=pic('cream',27,False);r=pic('rust',9);m,h=spots(63,120,.03);c=grade(a,(38,72,116),.55);c=c*(1-np.array([.05,.14,.24])*h)*(1-m)+r*m;return c*(.92+.16*field(64,600)[...,None]),1-.5*m[...,0]+.25*lum(a)/255          # Vault-Tec blue: kept better than the park's own paint
     if k=='black':c=pic('rust',9)*.20;return c,lum(c)/lum(c).mean()*.6
     if k=='rust':c=pic('rust',9)*.92;return c,lum(c)/lum(c).mean()*.7
     c=pic(k,4);return c,lum(c)/lum(c).mean()

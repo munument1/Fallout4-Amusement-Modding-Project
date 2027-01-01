@@ -2,7 +2,7 @@
 import sys,struct
 sys.dont_write_bytecode=True
 import coaster_kit as B,switches
-MORE={'Set the time':'시간 정하기','Use the panel':'패널 사용하기','Ticket Machine':'무인 매표기','Ride':'탑승하기','Coaster Cart':'코스터 카트','Board':'탑승하기','Monorail Car':'모노레일 객차',**{f'Support {n} m':f'지지대 {n}m' for n in(6,15,34)},'Cart':'카트'}
+MORE={'Set the time':'시간 정하기','Use the panel':'패널 사용하기','Ticket Machine':'무인 매표기','Ride':'탑승하기','Coaster Cart':'코스터 카트','Mine Cart':'광산차','Board':'탑승하기','Monorail Car':'모노레일 객차',**{f'Support {n} m':f'지지대 {n}m' for n in(6,15,34)},'Cart':'카트'}
 def table():
     ko={}
     def add(t):

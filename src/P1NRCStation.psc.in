@@ -5,6 +5,8 @@ Scriptname P1NRCStation extends ObjectReference
 FormList Property Rails Auto Const
 Sound Property Power Auto Const
 Form Property CartForm Auto Const
+Form Property MineForm Auto Const
+int Property Car = 0 Auto                          ; 0 the rocket, 1 the mine cart
 Form Property CarrierForm Auto Const
 Message Property MainMenu Auto Const
 Message Property SayOpen Auto Const
@@ -121,8 +123,32 @@ Event OnActivate(ObjectReference akActor)
         TakeBack()
     elseif choice == 1
         SayGood.Show(count, top / 70.0 * 3.6, 0, 0, 0, 0, 0, 0, 0)
+    elseif choice == 2
+        OtherCar()
     endif
 EndEvent
+
+; How high the eyes are above the rail: the bench of the mine cart is 16 higher than the seat of the rocket
+float Function Eye()
+    if Car == 1
+        return @HEAD@ + 16.0
+    endif
+    return @HEAD@
+EndFunction
+
+Function OtherCar()
+    if busy || riding || !closed
+        return
+    endif
+    busy = true
+    Car = 1 - Car
+    Clean()
+    legs = 0                                       ; the way of the eyes is worked out anew
+    Drive()
+    Park()
+    busy = false
+EndFunction
+
 
 ; The cart was used
 Function BoardBy(Actor akWho)
@@ -254,7 +280,11 @@ Function Park()
     float s = Math.sin(ath[0])
     float c = Math.cos(ath[0])
     if !cart
-        cart = PlaceAtMe(CartForm, 1, true, false, false) as P1NRCCart
+        if Car == 1 && MineForm
+            cart = PlaceAtMe(MineForm, 1, true, false, false) as P1NRCCart
+        else
+            cart = PlaceAtMe(CartForm, 1, true, false, false) as P1NRCCart
+        endif
         if !cart
             return
         endif
@@ -732,6 +762,7 @@ Function Run()
     stall = -1
     top = 0.0
     raw = 0
+    float eye = Eye()
     float v = 180.0
     float lx = 0.0
     float ly = 0.0
@@ -831,9 +862,9 @@ Function Run()
             ; but the game draws an actor's nose-up only once it stands still, so the view would jump at every halt: stay level
             g.lean = 0.0
             olean = g.lean
-            g.rx = x + upx * @HEAD@
-            g.ry = y + upy * @HEAD@
-            g.rz = z + uz[t] * @HEAD@
+            g.rx = x + upx * eye
+            g.ry = y + upy * eye
+            g.rz = z + uz[t] * eye
             if n > 0 || j > 1
                 float d = Math.sqrt((x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz))
                 float e = v * v - 2.0 * (686.7 * (z - lz) + 8.2 * d + 0.000022 * v * v * d)
@@ -1054,7 +1085,7 @@ Function Ride(Actor akRider)
         return
     endif
     carrier.EnableAI(false, false)
-    carrier.SetPosition(x, y, atz[0] + @HEAD@)
+    carrier.SetPosition(x, y, atz[0] + Eye())
     float first = Next(h, 0.0)
     if legsA[0].turn
         first = legsA[0].oyaw
@@ -1083,7 +1114,7 @@ Function Ride(Actor akRider)
         Leave(false)
         return
     endif
-    P1NRCView.Follow(cart, 102.0, -40.0)      ; where the seated player's own eyes are on a level cart
+    P1NRCView.Follow(cart, 102.0 + Eye() - @HEAD@, -40.0)      ; where the seated player's own eyes are on a level cart
     RegisterForRemoteEvent(cart, "OnTranslationAlmostComplete")
     RegisterForRemoteEvent(cart, "OnTranslationComplete")
     RegisterForRemoteEvent(cart, "OnTranslationFailed")
