@@ -36,7 +36,7 @@ The scripts also use a few shared helpers from my other projects (NIF, BA2 and E
 
 ## Tested
 
-The tests in the game were done on version 1.11.240. For the seat view on older versions, `test/standing.py` rides with a test build of the plugin that undoes what the camera hooks set. The happiness bonus of the rides (`JOY` in `src/coaster_kit.py`) and the cheering after a ride have not been checked in the game. The plugin is also built for 1.10.984 and 1.10.163 and has not been run there. The [work log](WORKLOG.ko.md) (Korean) lists what was tested in the game and what was not.
+The tests in the game were done on version 1.11.240. For the seat view on older versions, `test/standing.py` rides with a test build of the plugin that undoes what the camera hooks set. The happiness bonus of the rides (`JOY` in `src/coaster_kit.py`) and the cheering after a ride have not been checked in the game. The plugin is also built for 1.10.984 and 1.10.163. I have not run it there myself, but a player on 1.10.163 reported that the seat view works since 1.1.1. The [work log](WORKLOG.ko.md) (Korean) lists what was tested in the game and what was not.
 
 ## Licence
 
