@@ -71,7 +71,7 @@ def deploy(release=None):
     (LAB/"build.sha256").write_text(sha(z),"ascii")
     print("Staged",sha(z),flush=True)
 
-VIEW=ROOT/"build/view/P1NCoasterView.dll"      # our own optional plugin; COASTER_VIEW=1 puts it into the lab, otherwise it is taken out
+VIEW=P(os.environ.get("COASTER_VIEW_DLL",ROOT/"build/view/P1NCoasterView.dll"))      # our own optional plugin; COASTER_VIEW=1 puts it into the lab, otherwise it is taken out
 def view_plugin():
     t=GAME/"Data/F4SE/Plugins"/VIEW.name
     if os.environ.get("COASTER_VIEW")=="1":

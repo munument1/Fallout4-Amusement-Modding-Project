@@ -3,6 +3,13 @@
 
 Snap track together piece by piece, leave workshop mode, look at a rail and press E. If there is a way back to the station, the game lays the missing track and brings a cart. Then get in. The camera tilts with the track, through loops and straight down.
 
+[size=4][b]Fixed in 1.1.1[/b][/size]
+[list]
+[*]A player on game version 1.10.163 was left standing at the ticket machine while the ride ran, unable to move. The plugin now checks every frame that the view is still in the seat and puts it back if the game moved it. I could only imitate this on 1.11.240, so if you play on 1.10.163, please tell me whether it works.
+[*]If the seat view still can't work, for example without F4SE, a message says so and you are free to walk around and watch.
+[*]The plugin's log now names your game and F4SE versions and says whether the seat view worked: Documents\My Games\Fallout4\F4SE\P1NCoasterView.log.
+[/list]
+
 [size=4][b]New in 1.1.0[/b][/size]
 [list]
 [*][b]Spinning Teacups[/b] from Nuka-World's Kiddie Kingdom. The floor, the three plates and the nine cups all turn on their own. Two can sit in each cup.
@@ -29,7 +36,7 @@ You can update in the middle of a game. What you have already built stays and ta
 [size=4][b]Requirements[/b][/size]
 [list]
 [*]Fallout 4 and the [b]Nuka-World[/b] DLC.
-[*]For the tilting camera and for companions and settlers as passengers: [url=https://www.nexusmods.com/fallout4/mods/42147]F4SE[/url] and [url=https://www.nexusmods.com/fallout4/mods/47327]Address Library for F4SE Plugins[/url], each in the version for your game. Without them you can still build and ride. The view then stays level and the other seats stay empty.
+[*][url=https://www.nexusmods.com/fallout4/mods/42147]F4SE[/url] and [url=https://www.nexusmods.com/fallout4/mods/47327]Address Library for F4SE Plugins[/url], each in the version for your game. You need both to ride everything that has a ticket machine: the swing ship, carousel, teacups, drop tower and Ferris wheels. They also give you the tilting camera and bring companions and settlers along. Without them you can still build everything and ride the coasters and the monorail with a level view and empty seats, but you can only watch the other rides.
 [*]Optional: Contraptions Workshop DLC, for its scaffolding.
 [/list]
 
@@ -80,7 +87,6 @@ They are free interpretations, not copies. This mod has no connection to any rea
 [list]
 [*]Loading a save in the middle of a monorail trip. Get off first to be safe. On coasters and rides this was tested and puts you back on your feet.
 [*]Game versions 1.10.984 and 1.10.163, as noted above.
-[*]New in 1.1.0 and not yet ridden in the game: the teacups, the front window view and the new monorail paint. I checked their models, files and camera position outside the game. The mine cart has been ridden.
 [*]The cheering after a ride is new and hasn't been checked in the game yet.
 [*]The happiness bonus is new too. It uses the same values as the game's own shops, but I haven't watched a settlement's happiness rise with it in the game yet.
 [*]Settlers don't work at the rides and there is no income from tickets. They come along when you start a ride.
@@ -106,6 +112,13 @@ This mod was made with the help of AI tools, for code, modelling, some textures 
 
 정착지에 롤러코스터와 놀이기구, 모노레일을 직접 짓고 타는 모드입니다. 레일을 이어 붙인 뒤 작업장 모드를 닫고 레일을 보며 E 키를 누르세요. 정거장까지 돌아갈 길이 있으면 남은 레일이 저절로 이어지고 카트가 생깁니다. 시점은 레일을 따라 함께 기웁니다.
 
+[b]1.1.1에서 고친 것[/b]
+[list]
+[*]게임 버전 1.10.163에서 놀이기구가 도는 동안 매표기 앞에 서서 움직이지 못한다는 제보가 있었습니다. 이제 플러그인이 매 프레임 시점이 좌석에 있는지 확인하고, 게임이 옮겼으면 되돌립니다. 1.11.240에서 그 상황을 흉내 내 확인했을 뿐이니 1.10.163에서 되는지 알려 주시면 도움이 됩니다.
+[*]F4SE가 없는 경우처럼 좌석 시점을 쓸 수 없으면 이유를 알리고, 걸어 다니며 구경할 수 있게 했습니다.
+[*]플러그인 로그에 게임과 F4SE 버전, 좌석 시점이 작동했는지가 남습니다. 위치는 문서\My Games\Fallout4\F4SE\P1NCoasterView.log입니다.
+[/list]
+
 [b]1.1.0에서 바뀐 것[/b]
 [list]
 [*]누카월드 키디 킹덤의 회전 찻잔을 추가했습니다. 바닥, 원판 세 개, 찻잔 아홉 개가 따로 돌고 찻잔마다 두 명이 앉습니다.
@@ -125,7 +138,7 @@ This mod was made with the help of AI tools, for code, modelling, some textures 
 [b]필요한 것[/b]
 [list]
 [*]폴아웃 4 본편과 누카월드 DLC
-[*]기우는 시점과 동료·정착민 탑승에는 F4SE와 Address Library가 필요합니다. 없어도 짓고 탈 수 있습니다. 대신 시점이 수평으로 유지되고 다른 좌석은 비어 있습니다.
+[*]사용 중인 게임 버전에 맞는 F4SE와 Address Library. 매표기가 있는 놀이기구(바이킹, 회전목마, 회전 찻잔, 자유낙하, 관람차)를 타려면 둘 다 있어야 합니다. 기우는 시점과 동료·정착민 탑승에도 필요합니다. 없어도 모두 지을 수 있고 롤러코스터와 모노레일은 탈 수 있지만, 시점이 수평이고 다른 좌석은 비어 있습니다. 나머지 놀이기구는 구경만 할 수 있습니다.
 [*]비계를 연결하려면 콘트랩션 워크숍 DLC가 필요합니다.
 [/list]
 
@@ -140,6 +153,4 @@ This mod was made with the help of AI tools, for code, modelling, some textures 
 [/list]
 
 [b]게임 버전[/b]
-1.1.0의 회전 찻잔, 모노레일 앞 창 시점, 새 도색은 모형과 파일, 카메라 위치만 게임 밖에서 확인했고 아직 게임에서 타 보지 못했습니다. 광산차는 게임에서 타 봤습니다.
-
 시험은 모두 1.11.240에서 했습니다. 플러그인은 1.10.984와 1.10.163도 지원하도록 만들었지만 그 버전에서는 아직 실행해 보지 못했습니다.

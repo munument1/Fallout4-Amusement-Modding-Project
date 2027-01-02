@@ -8,6 +8,7 @@ Form Property Section Auto Const
 Form Property Head Auto Const
 Message Property DropNoTop Auto Const
 Message Property SayBusy Auto Const
+Message Property NoView Auto Const
 Int Property GuestPose = 0 Auto Const               ; 2: astride
 Float Property GuestY = 0.0 Auto Const              ; how far before the player's eyes the others sit
 Message Property BoothMenu Auto Const
@@ -192,8 +193,14 @@ Function Run(bool abPlayer)
         else
             seated = P1NRCView.FollowPlace(self, Place(first), who.GetAngleZ(), SeatAt[m], SeatAt[m + 1], SeatAt[m + 2], SeatAt[m + 3])
         endif
+        if seated
+            Utility.Wait(1.0)
+            seated = P1NRCView.Seen()
+        endif
         if !seated
+            ; nobody is left standing at the ticket machine: say why, and let them walk about
             Leave()
+            NoView.Show(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         endif
     endif
     if interrupted

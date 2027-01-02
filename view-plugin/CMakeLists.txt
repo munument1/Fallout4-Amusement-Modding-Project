@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(P1NCoasterView VERSION 0.4.0 LANGUAGES CXX)
+project(P1NCoasterView VERSION 0.6.0 LANGUAGES CXX)
 # -DCLF4=<checkout of github.com/alandtse/CommonLibF4, 3.0.0>  -DSPDLOG=<github.com/gabime/spdlog v1.16.0>  -DMMIO=<github.com/Ryan-rsm-McKenzie/mmio>
 # One DLL for the flat releases 1.10.163, 1.10.984 and 1.11.240.
 set(CMAKE_CXX_STANDARD 23)
@@ -19,3 +19,10 @@ set_source_files_properties(${MM} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 target_link_libraries(clf4 PUBLIC spdlog::spdlog advapi32 bcrypt d3d11 d3dcompiler dbghelp dxgi ole32 shell32 user32 version ws2_32)
 add_library(P1NCoasterView SHARED src/main.cpp)
 target_link_libraries(P1NCoasterView PRIVATE clf4)
+# A second plugin that behaves as if the game undid what the camera hooks set, for testing only: -DP1N_TEST=ON, target P1NCoasterViewTest
+option(P1N_TEST "" OFF)
+if(P1N_TEST)
+  add_library(P1NCoasterViewTest SHARED src/main.cpp)
+  target_compile_definitions(P1NCoasterViewTest PRIVATE P1N_NO_CAMERA_HOOK)
+  target_link_libraries(P1NCoasterViewTest PRIVATE clf4)
+endif()

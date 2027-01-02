@@ -12,7 +12,7 @@
 // One file for the three flat releases: F4SE 0.7 and later reads this record, F4SE 0.6.23 (game 1.10.163) asks F4SEPlugin_Query.
 F4SE_EXPORT constinit auto F4SEPlugin_Version = [] {
 	F4SE::PluginVersionData v{};
-	v.PluginVersion({ 0, 5, 0, 0 });
+	v.PluginVersion({ 0, 6, 0, 0 });
 	v.PluginName("P1NCoasterView");
 	v.AuthorName("Party1noodle");
 	v.UsesAddressLibrary(true);
@@ -71,8 +71,28 @@ namespace
 		hid = want;
 	}
 
-	void Set(RE::TESCamera* a_camera)
+	// Whether the view really is in the seat: counted here, asked by the scripts, written to the log once a ride.
+	std::atomic<std::uint32_t> sets{ 0 };
+	std::atomic<bool>          held{ false };      // since the ride began the view was still in the seat at the end of a frame
+	std::atomic<std::uint32_t> ticks{ 0 };         // looks at the end of a frame; none at all where no call once a frame could be had
+	std::atomic<bool>          late{ false };      // this game needs the setting at the end of the frame
+	std::atomic<bool>          told{ true };
+	std::atomic<const char*>   missing{ "nothing" };      // what was not there when the view could not be set, for the log
+	V                          lastEye{};
+	RE::NiMatrix3              ownLook{};          // the game's own view, before it was tilted with the ride
+	bool Kept(const RE::NiAVObject* a_root)
 	{
+		const V d = a_root->local.translate - lastEye;
+		return sets && Dot(d, d) < 0.0001f;
+	}
+	// Everything but the free camera, which belongs to photographers.  The seat must not depend on the game having changed to first person.
+	bool Ours(const RE::TESCamera* a_camera) { return a_camera && a_camera->currentState && a_camera->currentState->id != RE::CameraState::kFree; }
+
+	void Set(RE::TESCamera* a_camera, const char* a_from)
+	{
+#ifdef P1N_NO_CAMERA_HOOK      // a build for testing the setting at the end of the frame, as if the game undid what the hooks set
+		if (a_from[0] != 'f') return;
+#endif
 		Arms();
 		const auto id = cartID.load();
 		if (!id) return;
@@ -81,9 +101,10 @@ namespace
 		auto* body = ref && !ref->IsDeleted() ? ref->Get3D() : nullptr;
 		auto* root = a_camera ? a_camera->cameraRoot.get() : nullptr;
 		if (body && onNode) body = body->GetObjectByName(node);
-		if (!body || !player || !root) return;
+		if (!body || !player || !root) { missing = !ref ? "the ride" : !root ? "the camera" : !player ? "the player" : "the ride's model or seat"; return; }
+		if (!Kept(root)) ownLook = root->local.rotate;      // where it still stands as it was left, the tilt is not added to the tilt
 		const float h = onNode ? heading.load() : player->data.angle.z, s = std::sin(h), c = std::cos(h);
-		const Frame level{ { c, -s, 0 }, { s, c, 0 }, { 0, 0, 1 } }, own = From(body->world.rotate), view = From(root->local.rotate);
+		const Frame level{ { c, -s, 0 }, { s, c, 0 }, { 0, 0, 1 } }, own = From(body->world.rotate), view = From(ownLook);
 		const float t = headTurn, ts = std::sin(t), tc = std::cos(t);      // the rider may look another way than the node
 		const Frame cart{ Put(own, tc, -ts, 0), Put(own, ts, tc, 0), own.u };
 		const V     was = root->local.translate, eye = body->world.translate + Put(own, headSide.load(), headOn.load(), headUp.load());
@@ -91,6 +112,30 @@ namespace
 		root->local.translate = eye;
 		RE::NiUpdateData data{};
 		root->Update(data);
+		lastEye = eye;
+		++sets;
+		if (!told.exchange(true)) F4SE::log::info("view in the seat, from the {}, camera state {}", a_from, a_camera->currentState ? static_cast<int>(a_camera->currentState->id.underlying()) : -1);
+	}
+	// Once a frame, before it is drawn: is the camera still in the seat?  On some releases the game may move it again after our hooks, or never
+	// come through the last of them.  When it was found elsewhere for several frames in a row it is put back here, in every frame of the ride.
+	void Tick()
+	{
+		static int missed = 0;
+		if (!cartID) { missed = 0; return; }
+		++ticks;
+		auto* camera_ = RE::PlayerCamera::GetSingleton();
+		auto* root = Ours(camera_) ? camera_->cameraRoot.get() : nullptr;
+		if (!root) return;
+		if (!late)
+		{
+			if (Kept(root)) { held = true; missed = 0; return; }
+			if (++missed < 6) return;
+			late = true;
+			F4SE::log::info("the game moves the camera after the hooks: the seat is set once a frame instead");
+		}
+		const auto before = sets.load();
+		Set(camera_, "frame");
+		held = sets != before;
 	}
 
 	// Passengers: people who sit (or a dog that stands) somewhere on the ground are drawn in a seat of the ride instead.  Only their picture is
@@ -309,7 +354,7 @@ namespace
 	void FirstPersonUpdate(RE::TESCameraState* a_state, RE::BSTSmartPointer<RE::TESCameraState>& a_next)
 	{
 		update(a_state, a_next);
-		if (!outer) Set(a_state->camera);
+		if (!outer) Set(a_state->camera, "state");
 	}
 	void CameraUpdate(RE::TESCamera* a_camera)
 	{
@@ -317,7 +362,7 @@ namespace
 		Guests();
 		camera(a_camera);
 		if (!cartID && hid) Arms();
-		if (a_camera->currentState && a_camera->currentState->id == RE::CameraState::kFirstPerson) Set(a_camera);
+		if (Ours(a_camera)) Set(a_camera, "camera");
 	}
 
 	// The passengers do not depend on the kind of camera: they are placed after every update of the player.
@@ -333,6 +378,7 @@ namespace
 	{
 		if (!a_cart || !update) return false;
 		cartID = 0; onNode = false; headUp = a_up; headOn = a_on; headSide = 0.0f; headTurn = 0.0f; cartID = a_cart->GetFormID();
+		told = false; held = false; sets = 0;
 		F4SE::log::info("follow {:08X}", a_cart->GetFormID());
 		return true;
 	}
@@ -342,6 +388,7 @@ namespace
 		auto* body = a_ride && update ? a_ride->Get3D() : nullptr;
 		if (!body || !body->GetObjectByName(a_node)) return false;
 		cartID = 0; node = a_node; heading = a_heading * 0.017453293f; onNode = true; headUp = a_z; headOn = a_y; headSide = a_x; headTurn = a_turn * 0.017453293f; cartID = a_ride->GetFormID();
+		told = false; held = false; sets = 0;
 		F4SE::log::info("follow {:08X} {}", a_ride->GetFormID(), a_node.c_str());
 		return true;
 	}
@@ -358,6 +405,15 @@ namespace
 		return true;
 	}
 	bool Ready(std::monostate) { return update != nullptr; }
+	bool Seen(std::monostate)
+	{
+		const bool yes = cartID && (held || (!ticks && sets));
+		if (!yes) {
+			auto* c = RE::PlayerCamera::GetSingleton();
+			F4SE::log::warn("the view did not go to the seat: camera state {}, set {} times but not kept, missing: {}", c && c->currentState ? static_cast<int>(c->currentState->id.underlying()) : -1, sets.load(), missing.load());
+		}
+		return yes;
+	}
 	void Unseat(std::monostate, RE::TESObjectREFR* a_ride)
 	{
 		const std::scoped_lock l{ guard };
@@ -379,15 +435,18 @@ namespace
 		a_vm->BindNativeMethod("P1NRCView", "Seat", Seat);
 		a_vm->BindNativeMethod("P1NRCView", "Unseat", Unseat);
 		a_vm->BindNativeMethod("P1NRCView", "Ready", Ready);
+		a_vm->BindNativeMethod("P1NRCView", "Seen", Seen);
 		return true;
 	}
 	// F4SE for 1.10.163 has no task that stays; there a call the game makes once a frame is led through here.
+	bool frameTask = true;
 	using Frame_t = void (*)(void*);
 	Frame_t frame{ nullptr };
 	void OnFrame(void* a_object)
 	{
 		Coats();
 		Guests();
+		Tick();
 		frame(a_object);
 	}
 	void HookFrame()
@@ -410,12 +469,13 @@ namespace
 			REL::Relocation<std::uintptr_t> walk{ RE::VTABLE::PlayerCharacter[0] };
 			player_ = reinterpret_cast<Player_t>(walk.write_vfunc(0xCF, PlayerUpdate));
 			// neither the camera's nor the player's own update can be relied on for the passengers, so F4SE calls us once a frame
-			if (F4SE::TaskInterface::HasTaskPermanent())
+			if (frameTask && F4SE::TaskInterface::HasTaskPermanent())
 				F4SE::GetTaskInterface()->AddTaskPermanent([]() {
 					Coats();
 					Guests();
+					Tick();
 				});
-			F4SE::log::info("view hooks in place, frame {}", F4SE::TaskInterface::HasTaskPermanent() ? "task" : frame ? "call" : "none");
+			F4SE::log::info("view hooks in place, frame {}", frame ? "call" : F4SE::TaskInterface::HasTaskPermanent() ? "task" : "none");
 		}
 		if (a_msg->type == F4SE::MessagingInterface::kPreLoadGame || a_msg->type == F4SE::MessagingInterface::kNewGame) {
 			cartID = 0;
@@ -429,8 +489,14 @@ namespace
 
 F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
 {
+#ifdef P1N_NO_CAMERA_HOOK
+	const bool task = false;
+#else
 	const bool task = a_f4se->RuntimeVersion() != F4SE::RUNTIME_1_10_163;
+#endif
+	frameTask = task;
 	F4SE::Init(a_f4se, F4SE::InitInfo{ .trampoline = !task, .trampolineSize = 14 });
+	F4SE::log::info("P1NCoasterView 0.6.0, game {}, F4SE {}", a_f4se->RuntimeVersion().string(), a_f4se->F4SEVersion().string());
 	if (!task) HookFrame();
 	return F4SE::GetMessagingInterface()->RegisterListener(Message) && F4SE::GetPapyrusInterface()->Register(Bind);
 }

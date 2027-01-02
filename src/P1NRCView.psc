@@ -9,3 +9,5 @@ Bool Function FollowPlace(ObjectReference akRide, String asNode, float afHeading
 Bool Function Seat(ObjectReference akWho, ObjectReference akRide, String asNode, float afX, float afY, float afZ, float afTurn, int aiPose) Global Native
 Function Unseat(ObjectReference akRide) Global Native
 Bool Function Ready() Global Native
+; Whether the view has really been put in the seat since the ride began.
+Bool Function Seen() Global Native

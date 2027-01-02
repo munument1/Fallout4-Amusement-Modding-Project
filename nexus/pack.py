@@ -2,7 +2,7 @@
 import sys,hashlib
 from pathlib import Path
 from PIL import Image
-R=Path(__file__).resolve().parents[1];I=R/'nexus/images';V='1.1.0'
+R=Path(__file__).resolve().parents[1];I=R/'nexus/images';V='1.1.1'
 # name: (title, recorded shot, picture counted as part of the shot)
 PHOTO={'02-photo-frost-dragon':('Frost Dragon, waiting at the brink','chase-dragon',.7),'03-photo-vertical-drop':('Looking straight down the drop','ride-dragon',.7),'04-photo-loop':('Upside down in the loop','ride-launch',.9),'05-photo-radstorm-launch':('Radstorm Launch','chase-launch',.3),
  '06-photo-double-dip':('Double Dip, placed in one go','set-rabbit',.7),'07-photo-swing-ship':('The swing ship','ship-out',.5),'08-photo-carousel':('Settlers on the carousel','carousel-out-1',.77),'17-photo-teacups':('Spinning Teacups at dusk','teacups-out',.5),'18-photo-teacups-close':('The teacups up close','teacups-close',.5),'19-photo-mine-cart':('The mine cart at the station','mine-cart',.5),'09-photo-nuka-wheel':('Nuka-World Ferris Wheel','big-dusk',.5),'10b-photo-ferris-wheel':('Ferris Wheel at dusk','ferris-dusk',.5),'10-photo-rolling-wheel':('Rolling Car Wheel','wheel-out',.9),
